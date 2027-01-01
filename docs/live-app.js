@@ -47,19 +47,24 @@ function readTiming(data,plan=false){
  }
  return result
 }
-function activeSeconds(items){
- return items.reduce((sum,t)=>sum+(t.workSeconds??state.workSeconds),0)
+// Timings come from the current workout unless a saved one is passed as plan.
+function activeSeconds(items,plan=state){
+ return items.reduce((sum,t)=>sum+(t.workSeconds??plan.workSeconds),0)
 }
-function circuitRest(items){
- return items.slice(0,-1).reduce((sum,t)=>sum+(t.rest??state.rest),0)
+function circuitRest(items,plan=state){
+ return items.slice(0,-1).reduce((sum,t)=>sum+(t.rest??plan.rest),0)
 }
 // Rest between rounds applies after every round except the last.
-function totalRest(items){
- return items.length?circuitRest(items)*state.rounds+state.roundRest*(state.rounds-1):0
+function totalRest(items,plan=state){
+ return items.length?circuitRest(items,plan)*plan.rounds+plan.roundRest*(plan.rounds-1):0
 }
-function circuitDuration(items){
- const seconds=activeSeconds(items)*state.rounds+totalRest(items)
+function circuitDuration(items,plan=state){
+ const seconds=activeSeconds(items,plan)*plan.rounds+totalRest(items,plan)
  return seconds%60?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' min':seconds/60+' min'
+}
+function strengthDuration(items){
+ const time=items.reduce((sum,t)=>sum+t.sets*t.reps*(db[t.id].timed?60:db[t.id].k*(db[t.id].seconds?1:3))+60*(t.sets-1),0)+120*Math.max(0,items.length-1)
+ return Math.ceil(time/60)+' min'
 }
 function circuitFields(t){
  return timingKeys.map(key=>`<label>${key==='workSeconds'?'Time (sec)':'Rest (sec)'}<select data-key="${key}" data-item="${t.id}">${timingOptions(key,t[key]??state[key])}</select></label>`).join('')
@@ -613,10 +618,9 @@ syncMode()
 persist();library()
 if(!state.items.length)delete state.currentPlan
 let items=state.items,ex=items.map(x=>db[x.id]),n=items.length,total=items.reduce((sum,t)=>sum+t.sets,0)
-const time=items.reduce((sum,t)=>sum+t.sets*t.reps*(db[t.id].timed?60:db[t.id].k*(db[t.id].seconds?1:3))+60*(t.sets-1),0)+120*Math.max(0,n-1)
 const restSeconds=state.circuit?totalRest(items):0
 const restLabel=restSeconds<60?restSeconds+' s':Math.floor(restSeconds/60)+':'+String(restSeconds%60).padStart(2,'0')
-$('#stats').innerHTML=[[icon('clock')+(state.circuit?circuitDuration(items):Math.ceil(time/60)+' min'),'Est. time'],[n,'Exercises'],state.circuit?[restLabel,restSeconds<60?'Rest (total)':'Rest (m:ss)']:[total,'Total sets']].map(([a,b])=>`<div class="metric"><strong>${a}</strong><small>${b}</small></div>`).join('')
+$('#stats').innerHTML=[[icon('clock')+(state.circuit?circuitDuration(items):strengthDuration(items)),'Est. time'],[n,'Exercises'],state.circuit?[restLabel,restSeconds<60?'Rest (total)':'Rest (m:ss)']:[total,'Total sets']].map(([a,b])=>`<div class="metric"><strong>${a}</strong><small>${b}</small></div>`).join('')
 let p=new Set(ex.flatMap(d=>d.p)),s=new Set(ex.flatMap(d=>d.s)),m=new Set(ex.flatMap(d=>d.m)),g=new Set([...p,...s])
 $('#map').innerHTML=anatomy(false,p,s)+anatomy(true,p,s)
 function coverage(title,got,base){return `<article><h3>${title}</h3><p><em>Targeted</em> · ${names([...got])}</p><p><strong>Missing</strong> · ${names(base.filter(x=>!got.has(x)))}</p></article>`}
@@ -748,20 +752,24 @@ function recordRun(){
  const entry={name:historyName(),completed:Date.now(),run:currentRun()}
  return updateHistory([entry,...state.history].sort((a,b)=>b.completed-a.completed))
 }
+// The body map and exercise list shared by History and the saved workout preview.
+function workoutDetails({circuit,items}){
+ const done=items.filter(t=>!t.skipped).map(t=>db[t.id])
+ const primary=new Set(done.flatMap(d=>d.p)),secondary=new Set(done.flatMap(d=>d.s))
+ return '<div class="historyMap">'+anatomy(false,primary,secondary)+anatomy(true,primary,secondary)+'</div><p class="historyKey"><span>Primary</span><span>Secondary</span></p><ul class="historyItems">'+items.map(t=>{
+  const d=db[t.id],unit=d.timed?'min':d.seconds?'sec':'reps'
+  const dose=circuit?t.seconds+' s<small>per round</small>':t.sets+' × '+t.reps+'<small>'+unit+(d.k===2?' / side':'')+'</small>'
+  return '<li'+(t.skipped?' class="skipped"':'')+'>'+picButton(d)+'<div><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></div><span class="runDose">'+(t.skipped?'<small>Not ticked</small>':dose)+'</span></li>'
+ }).join('')+'</ul>'
+}
+const plural=(n,word)=>n+' '+word+(n===1?'':'s')
 function showHistoryRun(entry){
  const date='<p>'+backupDate(entry.completed)+'</p>'
  const run=entry.run
  if(!run)return modal(entry.name,date+'<p>Form didn’t keep the exercises for this workout. Workouts you finish from now on include them.</p>')
- const done=run.items.filter(t=>!t.skipped).map(t=>db[t.id])
- const primary=new Set(done.flatMap(d=>d.p)),secondary=new Set(done.flatMap(d=>d.s))
- const count=done.length+(done.length===1?' exercise':' exercises')
- const sets=run.circuit?0:run.items.reduce((sum,t)=>sum+(t.skipped?0:t.sets),0)
- const summary=run.circuit?'Circuit · '+run.rounds+(run.rounds===1?' round':' rounds')+' · '+runTime(run.total)+' total':count+' · '+sets+(sets===1?' set':' sets')
- modal(entry.name,date+'<p><strong>'+summary+'</strong></p><div class="historyMap">'+anatomy(false,primary,secondary)+anatomy(true,primary,secondary)+'</div><p class="historyKey"><span>Primary</span><span>Secondary</span></p><ul class="historyItems">'+run.items.map(t=>{
-  const d=db[t.id],unit=d.timed?'min':d.seconds?'sec':'reps'
-  const dose=run.circuit?t.seconds+' s<small>per round</small>':t.sets+' × '+t.reps+'<small>'+unit+(d.k===2?' / side':'')+'</small>'
-  return '<li'+(t.skipped?' class="skipped"':'')+'>'+picButton(d)+'<div><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></div><span class="runDose">'+(t.skipped?'<small>Not ticked</small>':dose)+'</span></li>'
- }).join('')+'</ul>')
+ const done=run.items.filter(t=>!t.skipped)
+ const summary=run.circuit?'Circuit · '+plural(run.rounds,'round')+' · '+runTime(run.total)+' total':plural(done.length,'exercise')+' · '+plural(done.reduce((sum,t)=>sum+t.sets,0),'set')
+ modal(entry.name,date+'<p><strong>'+summary+'</strong></p>'+workoutDetails(run))
  dialog.scrollTop=0
  $('#content .historyItems').onclick=e=>{
   // The movement takes over this dialog, so closing it returns to the workout.
@@ -827,11 +835,30 @@ $('#save').onclick=()=>{
   $('#overwrite').onclick=()=>savePlan(index,selectedPlan.name)
  }
 }
+// Looking at a saved workout never changes the current one.
+function showSavedWorkout(index){
+ const saved=state.saved[index],plan={...circuitDefaults,...saved}
+ const items=plan.circuit?plan.items.map(t=>({id:t.id,seconds:t.workSeconds??plan.workSeconds})):plan.items
+ const count=plural(items.length,'exercise')
+ const summary=plan.circuit?'Circuit · '+plural(plan.rounds,'round')+' · '+count:count+' · '+plural(items.reduce((sum,t)=>sum+t.sets,0),'set')
+ modal(saved.name,'<p class="savedTime">'+icon('clock')+'<strong>'+(plan.circuit?circuitDuration(plan.items,plan):strengthDuration(items))+'</strong> estimated</p><p>'+summary+'</p>'+workoutDetails({circuit:plan.circuit,items}))
+ dialog.scrollTop=0
+ // Closing returns one step: from a movement to this preview, then to My workouts.
+ let back=()=>{$('#saved').click();all('.preview')[index]?.focus()}
+ dialog.addEventListener('close',()=>back(),{once:true})
+ $('#content .historyItems').onclick=e=>{
+  if(openMotion(e))back=()=>showSavedWorkout(index)
+ }
+}
 $('#saved').setAttribute('aria-label','My workouts')
 $('#saved').onclick=()=>{
-modal('My workouts',(state.saved.map((w,i)=>`<div class="saved-row"><button type="button" class="open"></button><button type="button" class="rename">Rename</button><button type="button" class="delete" aria-label="Delete workout">${icon('x')}</button></div>`).join('')||'<p>No saved workouts yet.</p>'))
+modal('My workouts',(state.saved.map((w,i)=>`<div class="saved-row"><button type="button" class="open"></button><button type="button" class="preview" aria-haspopup="dialog">${icon('eye')}</button><button type="button" class="rename">Rename</button><button type="button" class="delete" aria-label="Delete workout">${icon('x')}</button></div>`).join('')||'<p>No saved workouts yet.</p>'))
 dialog.scrollTop=0
 all('.open').forEach((b,i)=>{b.textContent=state.saved[i].name+(state.saved[i].circuit?' · Circuit':'');b.style.overflow='hidden';b.onclick=()=>{let load=()=>{const saved=state.saved[i];state.currentPlan=i;showPlanHistory(false);state.circuit=!!saved.circuit;for(const key of circuitKeys)state[key]=saved[key]??circuitDefaults[key];state.items=structuredClone(saved.items);render();dialog.close();page(2)};if(state.items.length)confirmAction('Replace current workout?', 'Load saved workout',load);else load()}})
+all('.preview').forEach((button,i)=>{
+ button.setAttribute('aria-label','Preview '+state.saved[i].name)
+ button.onclick=()=>showSavedWorkout(i)
+})
 all('.rename').forEach((button,i)=>{
  const savedPlan=state.saved[i]
  button.setAttribute('aria-label','Rename '+savedPlan.name)
@@ -939,7 +966,7 @@ if(typeof window.addEventListener==='function'){
 }
 $('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>The suggested order starts with jumps and explosive lifts, then exercises that use several joints, single-joint exercises, core, cardio and stretches. It avoids working the same muscles back to back where possible. Circuits mix strength and core exercises to alternate muscles more. If one exercise matters most to you, do it early.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
 // Look for a new worker without refreshing a live workout or discarding edits.
-const runningVersion=56
+const runningVersion=57
 let readyVersion=0,updatePending=false,lastUpdateCheck=0
 async function detectInstalledUpdate(){
  try{
