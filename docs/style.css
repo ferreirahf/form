@@ -216,3 +216,7 @@ footer{justify-content:center;flex-direction:column;gap:2px}
 #content .gearList label{margin:0;display:flex;align-items:center;gap:12px;min-height:44px;color:inherit;font-size:16px}
 #content .gearList label+label{border-top:1px solid var(--line)}
 #content .gearList input{flex:none;width:23px;height:23px;padding:0;margin:0;accent-color:#326619}
+#runningOrder ol{margin:12px 0;padding-left:26px;line-height:1.45}
+#runningOrder li{padding:5px 0;overflow-wrap:anywhere}
+#runningOrder li::marker{color:var(--g);font-weight:600}
+#acceptOrder{width:100%}

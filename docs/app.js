@@ -527,6 +527,74 @@ function optionsForGap(gap,isMuscle){
  }
  return choices.slice(0,3)
 }
+// Running order: power work, multi-joint lifts, single-joint lifts, core, cardio,
+// then stretches. Within a stage, neighbours share as little muscle as possible.
+const orderStages=['power','main','single','core','cardio','stretch']
+const jointMoves=new Set(moves.filter(m=>m!=='Core stability'))
+function orderStage(d){
+ if(d.category==='stretching')return 'stretch'
+ if(d.timed||d.category==='cardio')return 'cardio'
+ if(['plyometrics','olympic weightlifting'].includes(d.category)||d.m.includes('Jump'))return 'power'
+ if(d.p[0]==='Core')return 'core'
+ const worked=d.p.length+d.s.length
+ const push=d.m.includes('Push')||d.m.includes('Pull')
+ if(d.m.some(m=>jointMoves.has(m))||push&&(worked>2||worked===2&&/press/i.test(d.name)))return 'main'
+ return 'single'
+}
+function muscleOverlap(a,b){
+ const shared=(x,y)=>x.filter(key=>y.includes(key)).length
+ return 3*shared(a.p,b.p)+shared(a.p,b.s)+shared(a.s,b.p)
+}
+// Swap exercises within a stage while that separates similar muscles further.
+// The opening exercise of each stage stays first.
+function spreadMuscles(list,block){
+ const cost=()=>list.slice(1).reduce((sum,x,i)=>sum+muscleOverlap(list[i].d,x.d)**2,0)
+ let best=cost(),improved=true
+ while(improved){
+  improved=false
+  for(let i=1;i<list.length;i++){
+   if(block(list[i])!==block(list[i-1]))continue
+   for(let j=i+1;j<list.length&&block(list[j])===block(list[i]);j++){
+    [list[i],list[j]]=[list[j],list[i]]
+    const next=cost()
+    if(next<best){best=next;improved=true}
+    else [list[i],list[j]]=[list[j],list[i]]
+   }
+  }
+ }
+}
+function suggestedOrder(items){
+ // Start from a fixed order so that accepting a suggestion doesn't create a new one.
+ const pool=items.map(item=>({item,d:db[item.id]}))
+ const stage=x=>orderStages.indexOf(orderStage(x.d))
+ const size=x=>2*x.d.p.length+x.d.s.length
+ pool.sort((a,b)=>stage(a)-stage(b)||size(b)-size(a)||(a.d.eq==='Bodyweight')-(b.d.eq==='Bodyweight')||a.item.id-b.item.id)
+ // Circuits rest briefly, so changing muscles matters more than finishing a stage.
+ const block=x=>state.circuit&&stage(x)>=1&&stage(x)<=3?1:stage(x)
+ const result=[]
+ while(pool.length){
+  const last=result.at(-1)
+  const current=pool.filter(x=>block(x)===block(pool[0]))
+  let next=current[0]
+  if(last)for(const x of current)if(muscleOverlap(last.d,x.d)<muscleOverlap(last.d,next.d))next=x
+  result.push(next)
+  pool.splice(pool.indexOf(next),1)
+ }
+ spreadMuscles(result,block)
+ return result.map(x=>x.item)
+}
+function orderSuggestion(items){
+ if(items.length<2)return ''
+ const order=suggestedOrder(items)
+ const same=order.every((item,i)=>item===items[i])
+ return '<article id="runningOrder"><h3>Suggested order</h3><ol>'+order.map(item=>'<li>'+db[item.id].name+'</li>').join('')+'</ol>'+(same?'<p role="status">Your workout follows this order.</p>':'<button type="button" class="lime" id="acceptOrder">Use this order</button>')+'</article>'
+}
+$('#coverage').onclick=e=>{
+ if(!e.target.closest('#acceptOrder'))return
+ state.items=suggestedOrder(state.items)
+ render()
+ notice('Workout order updated')
+}
 const durations=[...Array.from({length:50},(_,i)=>i+1),60,75,90,120,150,180]
 const durationOptions=value=>durations.map(n=>`<option ${n===value?'selected':''}>${n}</option>`).join('')
 function render(){
@@ -554,7 +622,7 @@ function group(title,gaps,isMuscle){
  }).join('')
 }
 const suggest=n?group('Missing muscle groups',missingMuscles,true)+group('Missing movement patterns',missingMoves,false):''
-$('#coverage').innerHTML=coverage('Muscle groups',g,muscles)+coverage('Movement patterns',m,moves)+'<article><h3>Suggestions</h3>'+(suggest||`<p>${n?'All tracked groups and patterns are covered.':'Select an exercise to see suggestions for your workout.'}</p>`)+'</article>'
+$('#coverage').innerHTML=coverage('Muscle groups',g,muscles)+coverage('Movement patterns',m,moves)+'<article><h3>Suggestions</h3>'+(suggest||`<p>${n?'All tracked groups and patterns are covered.':'Select an exercise to see suggestions for your workout.'}</p>`)+'</article>'+orderSuggestion(items)
 $('#count').textContent=n;$('#runWorkout').disabled=$('#shareWorkout').disabled=$('#clear').disabled=!n;$('nav button:last-child').textContent='Workout'+(n?' ('+n+')':'')
 $('#reorderHint').hidden=n<2
 $('#work').innerHTML=items.map(({id,sets,reps},index)=>{
@@ -810,7 +878,7 @@ if(typeof window.addEventListener==='function'){
  window.addEventListener('pageshow',updateReminder)
  window.setInterval(updateReminder,60000)
 }
-$('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
+$('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>The suggested order starts with jumps and explosive lifts, then exercises that use several joints, single-joint exercises, core, cardio and stretches. It avoids working the same muscles back to back where possible. Circuits mix strength and core exercises to alternate muscles more. If one exercise matters most to you, do it early.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
 // Look for a new worker without refreshing a live workout or discarding edits.
 const runningVersion=54
 let readyVersion=0,updatePending=false,lastUpdateCheck=0
