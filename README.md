@@ -4,7 +4,7 @@ An offline workout planner and circuit timer by Helder Ferreira. Browse exercise
 
 ## Hosting
 
-GitHub Pages serves the docs folder on the main branch. The app uses relative paths so it can run under /form/. Open the site online first and check Settings for offline readiness.
+GitHub Pages serves the docs folder on the main branch. The app uses relative paths so it can run under /form/. Open the site online first and tap Information to check offline readiness.
 
 ## First launch
 
@@ -12,7 +12,7 @@ Form starts with no favourites and no equipment selected. Tap stars to add favou
 
 ## Moving to another address
 
-Workouts, favourites, equipment and history are stored locally. Export a backup from My workouts on the old installation before switching. Import the backup in the new installation and verify your workouts before removing the old app. Keep backup files private.
+Workouts, favourites, equipment and history are stored locally. Export a backup from Settings (My workouts before v55) on the old installation before switching. Import the backup in the new installation and verify your workouts before removing the old app. Keep backup files private.
 
 ## Development
 

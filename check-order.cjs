@@ -18,9 +18,10 @@ state.items=picks.map(item);render()
 const before=JSON.stringify(state.items)
 assert(html().indexOf('Suggested order')>html().indexOf('Suggestions'))
 assert(html().includes('Use this order'))
+assert(html().includes('multi-joint lifts come first')&&html().split('target="_blank"').length===5)
 // Showing a suggestion never changes the workout.
 assert.equal(JSON.stringify(state.items),before)
-const shown=html().split('<ol>')[1].split('</ol>')[0].split('<li>').slice(1).map(x=>x.replace('</li>',''))
+const shown=html().split('<ol>')[1].split('</ol>')[0].split('<li>').slice(1).map(x=>x.replace(/<[^>]*>/g,''))
 accept()
 assert.deepEqual(state.items.map(t=>db[t.id].name),shown)
 assert.deepEqual(stages(state.items),['power','main','main','single','core','cardio','stretch'])
@@ -32,6 +33,7 @@ assert(html().includes('Your workout follows this order')&&!html().includes('Use
 // Circuits alternate muscles ahead of finishing a stage.
 state.circuit=true
 state.items=[find('Bench press','Barbell'),find('Push-up','Bodyweight'),find('Biceps curl','Barbell')].map(item)
+render();assert(html().includes('strength and core exercises are mixed')&&!html().includes('multi-joint lifts'))
 const circuit=suggestedOrder(state.items).map(t=>db[t.id].name)
 assert.equal(circuit[1],'Biceps curl')
 state.circuit=false

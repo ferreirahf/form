@@ -445,9 +445,16 @@ function editTechnique(id){
  else $('#removeCue').remove()
  input.focus()
 }
+// The still picture, marked when an animation exists. Tapping it opens the movement.
+function thumb(d){
+ return '<span class="thumb">'+pic(d)+(motion.has(d)?'<svg class="playMark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M6 4.5L11.5 8L6 11.5Z"/></svg>':'')+'</span>'
+}
+function picButton(d){
+ return '<button type="button" class="picOpen" data-show="'+d.id+'" aria-haspopup="dialog" aria-label="Show '+d.name+'">'+thumb(d)+'</button>'
+}
 function row(d,why,stars=false){
 let on=selected(d.id)
-const button=`<button data-id="${d.id}" aria-pressed="${on}" class="row ${on?'chosen':''}">${pic(d)}<div>${d.name}<small>${equipmentText(d)}${state.circuit?'':d.timed?' · timed':d.seconds?' · seconds':''}${why?' · '+why:d.k===2?(state.circuit?' · both sides within time':' · per side'):''}</small></div><span class="add">${icon(on?'check':'plus')}</span></button>`
+const button=`<div class="exRow${on?' on':''}">${picButton(d)}<button data-id="${d.id}" aria-pressed="${on}" class="row ${on?'chosen':''}"><div>${d.name}<small>${equipmentText(d)}${state.circuit?'':d.timed?' · timed':d.seconds?' · seconds':''}${why?' · '+why:d.k===2?(state.circuit?' · both sides within time':' · per side'):''}</small></div><span class="add">${icon(on?'check':'plus')}</span></button></div>`
 return (stars?`<div class="starRow">${button}${starButton([d])}</div>`:button)+technique(d)}
 let muscleNames=[...new Set(db.flatMap(d=>d.p))].sort((a,b)=>a.localeCompare(b,'en'))
 function groupExercises(entries){
@@ -471,7 +478,7 @@ function groupRows(key,families,opened){
   const count=variants.filter(x=>selected(x.id)).length
   const subtitle=count?count+' selected · '+variants.length+' options':variants.map(d=>d.eq).join(' · ')
   const family=key+'-'+name.replaceAll('&','&amp;')
-  return `<div class="starFamily"><details data-family="${family}" ${opened.has(family)?'open':''}><summary class="row">${pic(first)}<div>${name}<small>${subtitle}</small></div><span class="expand" aria-hidden="true"></span></summary>${variants.map(d=>row(d,null,true)).join('')}</details>${starButton(variants)}</div>`
+  return `<div class="starFamily"><details data-family="${family}" ${opened.has(family)?'open':''}><summary class="row">${picButton(first)}<div>${name}<small>${subtitle}</small></div><span class="expand" aria-hidden="true"></span></summary>${variants.map(d=>row(d,null,true)).join('')}</details>${starButton(variants)}</div>`
  }).join('')
 }
 function library(){
@@ -583,11 +590,15 @@ function suggestedOrder(items){
  spreadMuscles(result,block)
  return result.map(x=>x.item)
 }
+const orderSources=[['ACSM, 2009','https://pubmed.ncbi.nlm.nih.gov/19204579/'],['Nunes et al., 2021','https://pubmed.ncbi.nlm.nih.gov/32077380/'],['Eddens et al., 2018','https://pubmed.ncbi.nlm.nih.gov/28917030/'],['Zhang et al., 2025','https://pmc.ncbi.nlm.nih.gov/articles/PMC12011898/']]
+function orderReason(){
+ return '<p>'+(state.circuit?'Explosive moves come first while you are fresh, then strength and core exercises are mixed, with cardio and stretches last.':'Explosive moves and multi-joint lifts come first because strength improves most in the exercises you do while fresh, followed by single-joint exercises, core, cardio and stretches.')+' Exercises for the same muscles are kept apart where possible, because working one muscle back to back can reduce how much you lift.</p><p class="sources">References: '+orderSources.map(([name,url])=>'<a href="'+url+'" target="_blank" rel="noopener">'+name+'</a>').join(' · ')+'</p>'
+}
 function orderSuggestion(items){
  if(items.length<2)return ''
  const order=suggestedOrder(items)
  const same=order.every((item,i)=>item===items[i])
- return '<article id="runningOrder"><h3>Suggested order</h3><ol>'+order.map(item=>'<li>'+db[item.id].name+'</li>').join('')+'</ol>'+(same?'<p role="status">Your workout follows this order.</p>':'<button type="button" class="lime" id="acceptOrder">Use this order</button>')+'</article>'
+ return '<article id="runningOrder"><h3>Suggested order</h3>'+orderReason()+'<ol>'+order.map(item=>'<li><button type="button" class="orderName" data-show="'+item.id+'" aria-haspopup="dialog">'+db[item.id].name+'</button></li>').join('')+'</ol>'+(same?'<p role="status">Your workout follows this order.</p>':'<button type="button" class="lime" id="acceptOrder">Use this order</button>')+'</article>'
 }
 $('#coverage').onclick=e=>{
  if(!e.target.closest('#acceptOrder'))return
@@ -623,14 +634,15 @@ function group(title,gaps,isMuscle){
 }
 const suggest=n?group('Missing muscle groups',missingMuscles,true)+group('Missing movement patterns',missingMoves,false):''
 $('#coverage').innerHTML=coverage('Muscle groups',g,muscles)+coverage('Movement patterns',m,moves)+'<article><h3>Suggestions</h3>'+(suggest||`<p>${n?'All tracked groups and patterns are covered.':'Select an exercise to see suggestions for your workout.'}</p>`)+'</article>'+orderSuggestion(items)
-$('#count').textContent=n;$('#runWorkout').disabled=$('#shareWorkout').disabled=$('#clear').disabled=!n;$('nav button:last-child').textContent='Workout'+(n?' ('+n+')':'')
+$('#count').textContent=n;$('#runWorkout').disabled=$('#save').disabled=$('#shareWorkout').disabled=$('#clear').disabled=!n;$('nav button:last-child').textContent='Workout'+(n?' ('+n+')':'')
 $('#reorderHint').hidden=n<2
 $('#work').innerHTML=items.map(({id,sets,reps},index)=>{
 const d=db[id]
-return `<div class="entry">${pic(d)}<div><h3><em>${index+1}.</em> ${d.name}</h3>${technique(d)}<p>Equipment · ${equipmentText(d)}</p><p>Primary · ${names(d.p)}</p><p>Secondary · ${names(d.s)}</p><p>Movement · ${names(d.m)}</p><div class="exercise-dose">${state.circuit?circuitFields(items[index]):['sets','reps'].map(k=>`<label>${k==='sets'?'Sets':d.timed?'Minutes':(d.seconds?'Seconds':'Reps')+(d.k===2?' per side':'')}<select data-key="${k}" data-item="${id}">${k==='reps'&&d.seconds?durationOptions(reps):options(k,k==='sets'?sets:reps)}</select></label>`).join('')}</div></div><aside><button data-id="${id}" aria-label="Remove ${d.name}">${icon('x')}</button>${n>1?`<button class="grip" data-index="${index}" aria-label="Move ${d.name}, position ${index+1} of ${n}"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path stroke="currentColor" stroke-width="3.6" stroke-linecap="round" d="M8 5h.1M14 5h.1M8 11h.1M14 11h.1M8 17h.1M14 17h.1"/></svg></button>`:''}</aside></div>`}).join('')||'<p>Choose exercises from the library to build your workout.</p>'
+return `<div class="entry">${picButton(d)}<div><h3><em>${index+1}.</em> ${d.name}</h3>${technique(d)}<p>Equipment · ${equipmentText(d)}</p><p>Primary · ${names(d.p)}</p><p>Secondary · ${names(d.s)}</p><p>Movement · ${names(d.m)}</p><div class="exercise-dose">${state.circuit?circuitFields(items[index]):['sets','reps'].map(k=>`<label>${k==='sets'?'Sets':d.timed?'Minutes':(d.seconds?'Seconds':'Reps')+(d.k===2?' per side':'')}<select data-key="${k}" data-item="${id}">${k==='reps'&&d.seconds?durationOptions(reps):options(k,k==='sets'?sets:reps)}</select></label>`).join('')}</div></div><aside><button data-id="${id}" aria-label="Remove ${d.name}">${icon('x')}</button>${n>1?`<button class="grip" data-index="${index}" aria-label="Move ${d.name}, position ${index+1} of ${n}"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path stroke="currentColor" stroke-width="3.6" stroke-linecap="round" d="M8 5h.1M14 5h.1M8 11h.1M14 11h.1M8 17h.1M14 17h.1"/></svg></button>`:''}</aside></div>`}).join('')||'<p>Choose exercises from the library to build your workout.</p>'
 }
 $('#work').onchange=e=>{let el=e.target;state.items.find(t=>t.id===+el.dataset.item)[el.dataset.key]=+el.value;render()}
 $('main').addEventListener('click',e=>{
+if(openMotion(e))return
 const note=e.target.closest('[data-note]')
 if(note)return showTechnique(+note.dataset.note)
 let b=e.target.closest('[data-id]');if(!b)return
@@ -773,7 +785,7 @@ $('#save').onclick=()=>{
 }
 $('#saved').setAttribute('aria-label','My workouts')
 $('#saved').onclick=()=>{
-modal('My workouts',(state.saved.map((w,i)=>`<div class="saved-row"><button type="button" class="open"></button><button type="button" class="rename">Rename</button><button type="button" class="delete" aria-label="Delete workout">${icon('x')}</button></div>`).join('')||'<p>No saved workouts yet.</p>')+'<div class="backup-box"><h3>Backups</h3><p id="lastBackup"></p><small id="backupSummary"></small><p>Includes workout history, your current workout, all saved workouts, the full catalogue, favourites, equipment, muscle mappings and personal descriptions.</p><button class="lime" type="button" id="export">Export full backup</button><button type="button" id="import">Restore backup</button><input hidden type="file" id="file" accept=".json,application/json"><small>A reminder appears in Form after seven days. Save the file outside this device.</small><h3>Device storage</h3><p id="protection" role="status">Checking storage…</p><button type="button" id="protect" hidden>Request persistent storage</button></div>')
+modal('My workouts',(state.saved.map((w,i)=>`<div class="saved-row"><button type="button" class="open"></button><button type="button" class="rename">Rename</button><button type="button" class="delete" aria-label="Delete workout">${icon('x')}</button></div>`).join('')||'<p>No saved workouts yet.</p>'))
 dialog.scrollTop=0
 all('.open').forEach((b,i)=>{b.textContent=state.saved[i].name+(state.saved[i].circuit?' · Circuit':'');b.style.overflow='hidden';b.onclick=()=>{let load=()=>{const saved=state.saved[i];state.currentPlan=i;showPlanHistory(false);state.circuit=!!saved.circuit;for(const key of circuitKeys)state[key]=saved[key]??circuitDefaults[key];state.items=structuredClone(saved.items);render();dialog.close();page(2)};if(state.items.length)confirmAction('Replace current workout?', 'Load saved workout',load);else load()}})
 all('.rename').forEach((button,i)=>{
@@ -799,7 +811,6 @@ all('.rename').forEach((button,i)=>{
  }
 })
 all('.delete').forEach((b,i)=>b.onclick=()=>confirmAction('Delete saved workout?','Delete',()=>{state.saved.splice(i,1);if(state.currentPlan===i)delete state.currentPlan;else if(state.currentPlan>i)state.currentPlan--;persist();$('#saved').click()}))
-setupBackups()
 }
 function updateReminder(){
  const banner=$('#backupReminder')
@@ -837,16 +848,18 @@ function exportFull(){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([file],{type:'application/json'}))
   a.download='Form-'+new Date(backup.created).toISOString().slice(0,19).replaceAll(':','-')+'.json'
-  $('#content').append(a)
+  preferences.append(a)
   a.click()
   a.remove()
   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
-  modal('Confirm backup','<p>Check that <strong>'+a.download+'</strong> is in Files. Keep a copy in iCloud Drive or another location outside this device.</p><p>Confirm after saving to reset the seven-day reminder.</p><button class="lime" type="button" id="confirmBackup">I saved the file</button>')
+  modal('Confirm backup','<p>Check that <strong>'+a.download+'</strong> was saved. Look in Files on iPhone or Downloads on Android. Keep a copy in iCloud Drive, Google Drive or another location outside this device.</p><p>Confirm after saving to reset the seven-day reminder.</p><button class="lime" type="button" id="confirmBackup">I saved the file</button>')
   $('#confirmBackup').onclick=()=>{
    const previous=state.lastBackup
    state.lastBackup=backup.created
    if(!persist()){state.lastBackup=previous;updateReminder();return}
-   $('#saved').click()
+   // Settings stays open underneath.
+   dialog.close()
+   setupBackups()
   }
  }catch{modal('Export failed','<p>Could not prepare the backup. Your data is unchanged.</p>')}
 }
@@ -863,16 +876,18 @@ function setupBackups(){
   if(!file)return
   try{
    const raw=JSON.parse(await file.text())
+   // Allow the same file to be chosen again.
+   e.target.value=''
    const next=readBackup(raw)
    const scope=raw.format===backupFormat?
     'This replaces the catalogue, workouts and descriptions with the copy from '+backupDate(next.lastBackup)+'. It contains '+raw.catalogue.exercises.filter(d=>!d.retired).length+' exercise variations.':
     'This older backup replaces workouts and any included descriptions. The catalogue stays unchanged.'
    modal('Restore backup?', '<p>'+scope+(raw.workouts?.history||raw.history?' This replaces history with '+next.history.length+' entries.':' Your workout history will be kept.')+'</p><p>'+next.saved.length+' saved workouts · '+next.items.length+' exercises in the current workout</p><button type="button" class="lime" id="restoreNow">Replace and restore</button>')
-   $('#restoreNow').onclick=()=>{dialog.close();restoreBackup(next)}
+   $('#restoreNow').onclick=()=>{dialog.close();preferences.close();restoreBackup(next)}
   }catch{modal('Invalid backup','<p>Choose a compatible Form JSON backup. Nothing was changed.</p>')}
  }
 }
-$('#backupReminder').onclick=()=>$('#saved').click()
+$('#backupReminder').onclick=()=>$('#settings').click()
 document.addEventListener('visibilitychange',updateReminder)
 if(typeof window.addEventListener==='function'){
  window.addEventListener('pageshow',updateReminder)
@@ -880,7 +895,7 @@ if(typeof window.addEventListener==='function'){
 }
 $('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>The suggested order starts with jumps and explosive lifts, then exercises that use several joints, single-joint exercises, core, cardio and stretches. It avoids working the same muscles back to back where possible. Circuits mix strength and core exercises to alternate muscles more. If one exercise matters most to you, do it early.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
 // Look for a new worker without refreshing a live workout or discarding edits.
-const runningVersion=54
+const runningVersion=55
 let readyVersion=0,updatePending=false,lastUpdateCheck=0
 async function detectInstalledUpdate(){
  try{
@@ -928,16 +943,21 @@ const offlineButton=$('#status')
 const preferences=$('#preferences')
 $('#footerVersion').textContent=$('#formVersion').textContent='Form v'+runningVersion
 $('#settings').onclick=()=>{
+ setupBackups()
  preferences.showModal()
  preferences.scrollTop=0
 }
 preferences.onclose=()=>stopPreview()
+$('#aboutButton').onclick=()=>{
+ $('#about').showModal()
+ $('#about').scrollTop=0
+}
 $('#recheck').onclick=()=>offline()
 $('#appUpdate').onclick=()=>openFormUpdate()
 render()
 $('.startup-retry')?.remove?.()
 async function verifyBundle(){
- const files=['./','app.js','style.css','data.js','extended.js','art.js','180.png','manifest.webmanifest','192.png','512.png']
+ const files=['./','app.js','style.css','data.js','extended.js','art.js','180.png','manifest.webmanifest','192.png','512.png','maskable.png']
  await Promise.all(files.map(async name=>{
   const result=await fetch(name+'?form-check=1',{cache:'no-store'})
   if(!result.ok||Number(result.headers.get("X-Form-Version"))!==runningVersion||result.headers.get('X-Form-Offline')!=='embedded'||!(await result.arrayBuffer()).byteLength)throw Error('Local check failed for '+name)
@@ -960,7 +980,7 @@ async function prepareOffline(){
    }
    function changed(){
     if(sw.controller)finish()
-    else if(worker?.state==='redundant')finish('iOS did not install the bundled files. Retry while connected.')
+    else if(worker?.state==='redundant')finish('Your device did not install the bundled files. Retry while connected.')
    }
    sw.addEventListener('controllerchange',changed)
    worker?.addEventListener('statechange',changed)
@@ -1233,13 +1253,41 @@ function runTime(seconds){
  return (seconds>=3600?pad(Math.floor(seconds/3600))+':':'')+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60)
 }
 function runExercise(d){
- return pic(d)+'<span class="runName"><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></span>'
+ return '<button type="button" class="runOpen" data-show="'+d.id+'" aria-haspopup="dialog">'+thumb(d)+'<span class="runName"><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></span></button>'
 }
+// Shows the movement above the running workout. The circuit timer and sounds carry on.
+function showMotion(d){
+ if(!motion.has(d))return modal(d.name,'<div class="motion">'+pic(d)+'</div>')
+ modal(d.name,'<button type="button" class="motion" id="motionPlay"><svg viewBox="0 0 120 114" role="img" aria-label="Animation of '+d.name+'"></svg></button><small id="motionHint"></small>')
+ const button=$('#motionPlay'),art=button.querySelector('svg')
+ let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,time=0,last=null
+ const paint=()=>art.innerHTML=motion.draw(d,motion.at(d,time))
+ const tick=now=>{
+  if(!playing||!dialog.open||!button.isConnected)return
+  if(last!==null)time+=Math.min(60,now-last)
+  last=now
+  paint()
+  requestAnimationFrame(tick)
+ }
+ const update=()=>{
+  $('#motionHint').textContent=playing?'Tap the picture to pause.':'Tap the picture to play.'
+  last=null
+  if(playing)requestAnimationFrame(tick)
+ }
+ button.onclick=()=>{playing=!playing;update()}
+ paint();update()
+}
+const openMotion=e=>{
+ const open=e.target.closest('[data-show]')
+ if(open)showMotion(db[open.dataset.show])
+ return !!open
+}
+$('#runList').addEventListener('click',openMotion)
 function standardList(items){
  return items.map(({id,sets,reps})=>{
   const d=db[id]
   const unit=d.timed?'min':d.seconds?'sec':'reps'
-  return `<label class="runItem">${runExercise(d)}<span class="runDose">${sets} × ${reps}<small>${unit}${d.k===2?' / side':''}</small></span><input type="checkbox" aria-label="Complete ${d.name}"></label>`
+  return `<div class="runItem">${runExercise(d)}<label class="runTick"><span class="runDose">${sets} × ${reps}<small>${unit}${d.k===2?' / side':''}</small></span><input type="checkbox" aria-label="Complete ${d.name}"></label></div>`
  }).join('')
 }
 function roundList(steps){
@@ -1285,8 +1333,11 @@ function applyMix(){
 }
 function showCueMode(){
  applyMix()
+ // The mix choice only works where the browser offers audio sessions, such as on iPhone.
+ const mixes=!!navigator.audioSession
+ $('#audioMixLabel').hidden=!mixes
  $('#audioMode').value=cueMode
- $('#audioTip').textContent='Turn off Silent Mode and keep Form open. If music pauses, try the other mix setting.'
+ $('#audioTip').textContent=mixes?'Turn off Silent Mode and keep Form open. If music pauses, try the other mix setting.':'Beeps use the media volume. Keep Form open, and test them with your music playing.'
 }
 let previewAudio=null
 function stopPreview(){
@@ -1355,8 +1406,26 @@ function scheduleBeeps(r,ms){
   }
  }catch{releaseAudio(r)}
 }
+// Keep the screen on while a circuit timer runs, because a locked phone stops the beeps.
+let screenLock=null
+async function keepScreenOn(){
+ if(screenLock||document.hidden||!navigator.wakeLock)return
+ const lock=screenLock={}
+ try{
+  const held=await navigator.wakeLock.request('screen')
+  if(screenLock!==lock)return held.release().catch(()=>{})
+  lock.held=held
+  held.addEventListener('release',()=>{if(screenLock===lock)screenLock=null})
+ }catch{if(screenLock===lock)screenLock=null}
+}
+function letScreenSleep(){
+ const held=screenLock?.held
+ screenLock=null
+ held?.release().catch(()=>{})
+}
 function stopTicks(){
  if(!session)return
+ letScreenSleep()
  releaseAudio(session)
  clearInterval(session.interval)
  session.interval=null
@@ -1441,6 +1510,7 @@ $('#runControl').onclick=()=>{
  if(r.started===null){
   if(!r.paused)r.banked=-3000
   beginAudio(r)
+  keepScreenOn()
   r.started=now
   r.interval=setInterval(()=>paintClock(Date.now()),200)
  }else{
@@ -1453,4 +1523,12 @@ $('#runControl').onclick=()=>{
 }
 $('#runClose').onclick=()=>$('#runner').close()
 $('#runner').addEventListener('close',endRun)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session){recoverCues(session);paintClock(Date.now())}})
+// Android's back gesture asks to close the run screen. Confirm before losing progress.
+$('#runner').addEventListener('cancel',e=>{
+ const timing=session&&(session.started!==null||session.paused)&&session.index<session.steps.length
+ const ticked=!session&&!$('#finishRun').disabled&&$('#runList').querySelector(':checked')
+ if(!timing&&!ticked)return
+ e.preventDefault()
+ confirmAction('Leave this workout?','Leave workout',()=>$('#runner').close())
+})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session){if(session.started!==null)keepScreenOn();recoverCues(session);paintClock(Date.now())}})
