@@ -126,7 +126,7 @@ button.technique span{display:block;white-space:pre-wrap;color:#39495b;font-weig
 #circuitFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
 #circuitFields select{padding:0 24px 0 10px;background-position:right 7px center}
 @media(max-width:360px){#circuitFields{gap:6px}#circuitFields label{font-size:13px}}
-.planActions{display:grid;grid-template-columns:minmax(0,1.7fr) repeat(2,minmax(0,1fr));gap:8px;margin:16px 0 10px}
+.planActions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr);gap:8px;margin:16px 0 10px}
 .planActions button,.planActions #shareWorkout{margin:0;padding:6px;min-height:46px;height:auto;gap:6px;line-height:1.3}
 #runner{inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:#f4f6f8;overflow:hidden}
 body:has(#runner[open]){overflow:hidden}
