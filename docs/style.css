@@ -122,7 +122,7 @@ button.technique span{display:block;white-space:pre-wrap;color:#39495b;font-weig
 #list details .starRow{background:#f6f9f4}
 #list .starRow .row{min-width:0}
 #list .starRow .add{flex-shrink:0}
-@media(max-width:360px){#list .starRow .pic,#list .starFamily summary .pic{width:38px;height:40px}#list .starRow .row{gap:6px;padding-inline:0}.starFamily>.star{top:11px}}
+@media(max-width:360px){#list .starRow .pic,#list .starFamily summary .pic{width:38px;height:40px}#list .starRow .row{gap:6px;padding-inline:0}#list .exRow{gap:6px;padding-left:0}.starFamily>.star{top:11px}}
 #circuitFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
 #circuitFields select{padding:0 24px 0 10px;background-position:right 7px center}
 @media(max-width:360px){#circuitFields{gap:6px}#circuitFields label{font-size:13px}}
@@ -150,7 +150,7 @@ body:has(#runner[open]){overflow:hidden}
 .runItem small{display:block;margin-top:4px;line-height:1.35}
 .runItem .pic{width:46px;height:46px}
 .runOpen{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:46px;height:auto;margin:0;padding:0;border:0;border-radius:10px;background:none;color:inherit;font-size:inherit;font-weight:inherit;text-align:left}
-.runPic{position:relative;flex:none;display:flex}
+.thumb{position:relative;flex:none;display:flex}
 .playMark{position:absolute;right:-5px;bottom:-4px;width:17px;height:17px;border:2px solid white;border-radius:50%;box-sizing:content-box}
 .playMark circle{fill:#326619}.playMark path{fill:white}
 .runItem[aria-current] .playMark{border-color:#e5facd}
@@ -238,3 +238,18 @@ footer{justify-content:center;flex-direction:column;gap:2px}
 #instructions li{margin:6px 0}
 #runningOrder .sources{font-size:13px;color:var(--muted);line-height:1.6}
 #runningOrder .sources a{color:var(--g);white-space:nowrap}
+/* Exercise rows: the picture opens the movement, the rest adds or removes it. */
+.exRow{display:flex;align-items:center;gap:14px;min-width:0}
+.exRow .row{flex:1;min-width:0;width:auto}
+.exRow.on .pic{background:#e2f5cd}
+button.picOpen,.entry button.picOpen,#list button.picOpen,#coverage button.picOpen{flex:none;display:flex;width:auto;height:auto;min-width:44px;min-height:44px;margin:0;padding:0;border:0;background:none;border-radius:13px}
+.entry button.picOpen{align-self:flex-start}
+#list details .exRow{padding-left:16px;background:#f6f9f4}
+#list details .exRow .row{padding-left:0}
+#coverage details .exRow{border-top:1px solid #dce3eb}
+#coverage details .exRow .row{border:0}
+.picOpen .playMark{border-color:white}
+#list details .picOpen .playMark{border-color:#f6f9f4}
+#runningOrder .orderName{display:inline;height:auto;min-height:32px;margin:0;padding:4px 0;border:0;background:none;color:inherit;font-size:inherit;font-weight:inherit;text-align:left;text-decoration:underline;text-decoration-color:#b5c2ce;text-underline-offset:4px}
+@media(max-width:980px){.exRow{gap:10px}}
+@media(max-width:360px){#list .exRow,#list details .exRow{gap:6px;padding-left:0}}

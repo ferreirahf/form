@@ -21,7 +21,7 @@ assert(html().includes('Use this order'))
 assert(html().includes('multi-joint lifts come first')&&html().split('target="_blank"').length===5)
 // Showing a suggestion never changes the workout.
 assert.equal(JSON.stringify(state.items),before)
-const shown=html().split('<ol>')[1].split('</ol>')[0].split('<li>').slice(1).map(x=>x.replace('</li>',''))
+const shown=html().split('<ol>')[1].split('</ol>')[0].split('<li>').slice(1).map(x=>x.replace(/<[^>]*>/g,''))
 accept()
 assert.deepEqual(state.items.map(t=>db[t.id].name),shown)
 assert.deepEqual(stages(state.items),['power','main','main','single','core','cardio','stretch'])

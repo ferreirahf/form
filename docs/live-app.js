@@ -445,9 +445,16 @@ function editTechnique(id){
  else $('#removeCue').remove()
  input.focus()
 }
+// The still picture, marked when an animation exists. Tapping it opens the movement.
+function thumb(d){
+ return '<span class="thumb">'+pic(d)+(motion.has(d)?'<svg class="playMark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M6 4.5L11.5 8L6 11.5Z"/></svg>':'')+'</span>'
+}
+function picButton(d){
+ return '<button type="button" class="picOpen" data-show="'+d.id+'" aria-haspopup="dialog" aria-label="Show '+d.name+'">'+thumb(d)+'</button>'
+}
 function row(d,why,stars=false){
 let on=selected(d.id)
-const button=`<button data-id="${d.id}" aria-pressed="${on}" class="row ${on?'chosen':''}">${pic(d)}<div>${d.name}<small>${equipmentText(d)}${state.circuit?'':d.timed?' · timed':d.seconds?' · seconds':''}${why?' · '+why:d.k===2?(state.circuit?' · both sides within time':' · per side'):''}</small></div><span class="add">${icon(on?'check':'plus')}</span></button>`
+const button=`<div class="exRow${on?' on':''}">${picButton(d)}<button data-id="${d.id}" aria-pressed="${on}" class="row ${on?'chosen':''}"><div>${d.name}<small>${equipmentText(d)}${state.circuit?'':d.timed?' · timed':d.seconds?' · seconds':''}${why?' · '+why:d.k===2?(state.circuit?' · both sides within time':' · per side'):''}</small></div><span class="add">${icon(on?'check':'plus')}</span></button></div>`
 return (stars?`<div class="starRow">${button}${starButton([d])}</div>`:button)+technique(d)}
 let muscleNames=[...new Set(db.flatMap(d=>d.p))].sort((a,b)=>a.localeCompare(b,'en'))
 function groupExercises(entries){
@@ -471,7 +478,7 @@ function groupRows(key,families,opened){
   const count=variants.filter(x=>selected(x.id)).length
   const subtitle=count?count+' selected · '+variants.length+' options':variants.map(d=>d.eq).join(' · ')
   const family=key+'-'+name.replaceAll('&','&amp;')
-  return `<div class="starFamily"><details data-family="${family}" ${opened.has(family)?'open':''}><summary class="row">${pic(first)}<div>${name}<small>${subtitle}</small></div><span class="expand" aria-hidden="true"></span></summary>${variants.map(d=>row(d,null,true)).join('')}</details>${starButton(variants)}</div>`
+  return `<div class="starFamily"><details data-family="${family}" ${opened.has(family)?'open':''}><summary class="row">${picButton(first)}<div>${name}<small>${subtitle}</small></div><span class="expand" aria-hidden="true"></span></summary>${variants.map(d=>row(d,null,true)).join('')}</details>${starButton(variants)}</div>`
  }).join('')
 }
 function library(){
@@ -591,7 +598,7 @@ function orderSuggestion(items){
  if(items.length<2)return ''
  const order=suggestedOrder(items)
  const same=order.every((item,i)=>item===items[i])
- return '<article id="runningOrder"><h3>Suggested order</h3>'+orderReason()+'<ol>'+order.map(item=>'<li>'+db[item.id].name+'</li>').join('')+'</ol>'+(same?'<p role="status">Your workout follows this order.</p>':'<button type="button" class="lime" id="acceptOrder">Use this order</button>')+'</article>'
+ return '<article id="runningOrder"><h3>Suggested order</h3>'+orderReason()+'<ol>'+order.map(item=>'<li><button type="button" class="orderName" data-show="'+item.id+'" aria-haspopup="dialog">'+db[item.id].name+'</button></li>').join('')+'</ol>'+(same?'<p role="status">Your workout follows this order.</p>':'<button type="button" class="lime" id="acceptOrder">Use this order</button>')+'</article>'
 }
 $('#coverage').onclick=e=>{
  if(!e.target.closest('#acceptOrder'))return
@@ -631,10 +638,11 @@ $('#count').textContent=n;$('#runWorkout').disabled=$('#save').disabled=$('#shar
 $('#reorderHint').hidden=n<2
 $('#work').innerHTML=items.map(({id,sets,reps},index)=>{
 const d=db[id]
-return `<div class="entry">${pic(d)}<div><h3><em>${index+1}.</em> ${d.name}</h3>${technique(d)}<p>Equipment · ${equipmentText(d)}</p><p>Primary · ${names(d.p)}</p><p>Secondary · ${names(d.s)}</p><p>Movement · ${names(d.m)}</p><div class="exercise-dose">${state.circuit?circuitFields(items[index]):['sets','reps'].map(k=>`<label>${k==='sets'?'Sets':d.timed?'Minutes':(d.seconds?'Seconds':'Reps')+(d.k===2?' per side':'')}<select data-key="${k}" data-item="${id}">${k==='reps'&&d.seconds?durationOptions(reps):options(k,k==='sets'?sets:reps)}</select></label>`).join('')}</div></div><aside><button data-id="${id}" aria-label="Remove ${d.name}">${icon('x')}</button>${n>1?`<button class="grip" data-index="${index}" aria-label="Move ${d.name}, position ${index+1} of ${n}"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path stroke="currentColor" stroke-width="3.6" stroke-linecap="round" d="M8 5h.1M14 5h.1M8 11h.1M14 11h.1M8 17h.1M14 17h.1"/></svg></button>`:''}</aside></div>`}).join('')||'<p>Choose exercises from the library to build your workout.</p>'
+return `<div class="entry">${picButton(d)}<div><h3><em>${index+1}.</em> ${d.name}</h3>${technique(d)}<p>Equipment · ${equipmentText(d)}</p><p>Primary · ${names(d.p)}</p><p>Secondary · ${names(d.s)}</p><p>Movement · ${names(d.m)}</p><div class="exercise-dose">${state.circuit?circuitFields(items[index]):['sets','reps'].map(k=>`<label>${k==='sets'?'Sets':d.timed?'Minutes':(d.seconds?'Seconds':'Reps')+(d.k===2?' per side':'')}<select data-key="${k}" data-item="${id}">${k==='reps'&&d.seconds?durationOptions(reps):options(k,k==='sets'?sets:reps)}</select></label>`).join('')}</div></div><aside><button data-id="${id}" aria-label="Remove ${d.name}">${icon('x')}</button>${n>1?`<button class="grip" data-index="${index}" aria-label="Move ${d.name}, position ${index+1} of ${n}"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path stroke="currentColor" stroke-width="3.6" stroke-linecap="round" d="M8 5h.1M14 5h.1M8 11h.1M14 11h.1M8 17h.1M14 17h.1"/></svg></button>`:''}</aside></div>`}).join('')||'<p>Choose exercises from the library to build your workout.</p>'
 }
 $('#work').onchange=e=>{let el=e.target;state.items.find(t=>t.id===+el.dataset.item)[el.dataset.key]=+el.value;render()}
 $('main').addEventListener('click',e=>{
+if(openMotion(e))return
 const note=e.target.closest('[data-note]')
 if(note)return showTechnique(+note.dataset.note)
 let b=e.target.closest('[data-id]');if(!b)return
@@ -1245,8 +1253,7 @@ function runTime(seconds){
  return (seconds>=3600?pad(Math.floor(seconds/3600))+':':'')+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60)
 }
 function runExercise(d){
- const play=motion.has(d)?'<svg class="playMark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M6 4.5L11.5 8L6 11.5Z"/></svg>':''
- return '<button type="button" class="runOpen" data-show="'+d.id+'" aria-haspopup="dialog"><span class="runPic">'+pic(d)+play+'</span><span class="runName"><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></span></button>'
+ return '<button type="button" class="runOpen" data-show="'+d.id+'" aria-haspopup="dialog">'+thumb(d)+'<span class="runName"><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></span></button>'
 }
 // Shows the movement above the running workout. The circuit timer and sounds carry on.
 function showMotion(d){
@@ -1270,10 +1277,12 @@ function showMotion(d){
  button.onclick=()=>{playing=!playing;update()}
  paint();update()
 }
-$('#runList').addEventListener('click',e=>{
+const openMotion=e=>{
  const open=e.target.closest('[data-show]')
  if(open)showMotion(db[open.dataset.show])
-})
+ return !!open
+}
+$('#runList').addEventListener('click',openMotion)
 function standardList(items){
  return items.map(({id,sets,reps})=>{
   const d=db[id]
