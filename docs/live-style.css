@@ -224,3 +224,6 @@ footer{justify-content:center;flex-direction:column;gap:2px}
 @media(max-width:375px){.planActions{gap:6px}.planActions button,.planActions #shareWorkout{font-size:13px;gap:4px;padding:4px}.planActions svg{width:16px;height:16px}}
 #preferences .backup-box button{width:100%;margin:8px 0}
 #preferences .backup-box h3+p{margin-top:8px}
+#instructions h3{margin:18px 0 6px;font-size:16px}
+#instructions ul{margin:0;padding-left:20px;color:var(--muted);font-size:14px;line-height:1.5}
+#instructions li{margin:6px 0}

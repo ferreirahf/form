@@ -4,7 +4,7 @@ An offline workout planner and circuit timer by Helder Ferreira. Browse exercise
 
 ## Hosting
 
-GitHub Pages serves the docs folder on the main branch. The app uses relative paths so it can run under /form/. Open the site online first and tap Info to check offline readiness.
+GitHub Pages serves the docs folder on the main branch. The app uses relative paths so it can run under /form/. Open the site online first and tap Information to check offline readiness.
 
 ## First launch
 
