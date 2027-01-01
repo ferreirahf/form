@@ -852,7 +852,7 @@ function exportFull(){
   a.click()
   a.remove()
   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
-  modal('Confirm backup','<p>Check that <strong>'+a.download+'</strong> is in Files. Keep a copy in iCloud Drive or another location outside this device.</p><p>Confirm after saving to reset the seven-day reminder.</p><button class="lime" type="button" id="confirmBackup">I saved the file</button>')
+  modal('Confirm backup','<p>Check that <strong>'+a.download+'</strong> was saved. Look in Files on iPhone or Downloads on Android. Keep a copy in iCloud Drive, Google Drive or another location outside this device.</p><p>Confirm after saving to reset the seven-day reminder.</p><button class="lime" type="button" id="confirmBackup">I saved the file</button>')
   $('#confirmBackup').onclick=()=>{
    const previous=state.lastBackup
    state.lastBackup=backup.created
@@ -957,7 +957,7 @@ $('#appUpdate').onclick=()=>openFormUpdate()
 render()
 $('.startup-retry')?.remove?.()
 async function verifyBundle(){
- const files=['./','app.js','style.css','data.js','extended.js','art.js','180.png','manifest.webmanifest','192.png','512.png']
+ const files=['./','app.js','style.css','data.js','extended.js','art.js','180.png','manifest.webmanifest','192.png','512.png','maskable.png']
  await Promise.all(files.map(async name=>{
   const result=await fetch(name+'?form-check=1',{cache:'no-store'})
   if(!result.ok||Number(result.headers.get("X-Form-Version"))!==runningVersion||result.headers.get('X-Form-Offline')!=='embedded'||!(await result.arrayBuffer()).byteLength)throw Error('Local check failed for '+name)
@@ -980,7 +980,7 @@ async function prepareOffline(){
    }
    function changed(){
     if(sw.controller)finish()
-    else if(worker?.state==='redundant')finish('iOS did not install the bundled files. Retry while connected.')
+    else if(worker?.state==='redundant')finish('Your device did not install the bundled files. Retry while connected.')
    }
    sw.addEventListener('controllerchange',changed)
    worker?.addEventListener('statechange',changed)
@@ -1333,8 +1333,11 @@ function applyMix(){
 }
 function showCueMode(){
  applyMix()
+ // The mix choice only works where the browser offers audio sessions, such as on iPhone.
+ const mixes=!!navigator.audioSession
+ $('#audioMixLabel').hidden=!mixes
  $('#audioMode').value=cueMode
- $('#audioTip').textContent='Turn off Silent Mode and keep Form open. If music pauses, try the other mix setting.'
+ $('#audioTip').textContent=mixes?'Turn off Silent Mode and keep Form open. If music pauses, try the other mix setting.':'Beeps use the media volume. Keep Form open, and test them with your music playing.'
 }
 let previewAudio=null
 function stopPreview(){
@@ -1403,8 +1406,26 @@ function scheduleBeeps(r,ms){
   }
  }catch{releaseAudio(r)}
 }
+// Keep the screen on while a circuit timer runs, because a locked phone stops the beeps.
+let screenLock=null
+async function keepScreenOn(){
+ if(screenLock||document.hidden||!navigator.wakeLock)return
+ const lock=screenLock={}
+ try{
+  const held=await navigator.wakeLock.request('screen')
+  if(screenLock!==lock)return held.release().catch(()=>{})
+  lock.held=held
+  held.addEventListener('release',()=>{if(screenLock===lock)screenLock=null})
+ }catch{if(screenLock===lock)screenLock=null}
+}
+function letScreenSleep(){
+ const held=screenLock?.held
+ screenLock=null
+ held?.release().catch(()=>{})
+}
 function stopTicks(){
  if(!session)return
+ letScreenSleep()
  releaseAudio(session)
  clearInterval(session.interval)
  session.interval=null
@@ -1489,6 +1510,7 @@ $('#runControl').onclick=()=>{
  if(r.started===null){
   if(!r.paused)r.banked=-3000
   beginAudio(r)
+  keepScreenOn()
   r.started=now
   r.interval=setInterval(()=>paintClock(Date.now()),200)
  }else{
@@ -1501,4 +1523,12 @@ $('#runControl').onclick=()=>{
 }
 $('#runClose').onclick=()=>$('#runner').close()
 $('#runner').addEventListener('close',endRun)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session){recoverCues(session);paintClock(Date.now())}})
+// Android's back gesture asks to close the run screen. Confirm before losing progress.
+$('#runner').addEventListener('cancel',e=>{
+ const timing=session&&(session.started!==null||session.paused)&&session.index<session.steps.length
+ const ticked=!session&&!$('#finishRun').disabled&&$('#runList').querySelector(':checked')
+ if(!timing&&!ticked)return
+ e.preventDefault()
+ confirmAction('Leave this workout?','Leave workout',()=>$('#runner').close())
+})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session){if(session.started!==null)keepScreenOn();recoverCues(session);paintClock(Date.now())}})

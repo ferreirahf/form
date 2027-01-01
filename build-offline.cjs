@@ -1,7 +1,7 @@
 // Run node build-offline.cjs before each release. Bundle only shipped static resources.
 const fs=require('node:fs')
 const types={html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',webmanifest:'application/manifest+json'}
-const files=['index.html','refresh.html','refresh.js','app.js','art.js','data.js','extended.js','style.css','manifest.webmanifest','180.png','192.png','512.png']
+const files=['index.html','refresh.html','refresh.js','app.js','art.js','data.js','extended.js','style.css','manifest.webmanifest','180.png','192.png','512.png','maskable.png']
 const version=fs.readFileSync('docs/app.js','utf8').match(/const runningVersion=(\d+)/)[1]
 // Render the release number before any catalogue scripts load.
 const launch=fs.readFileSync('docs/index.html','utf8').replace(/<span class="splashVersion">v[0-9]+<\/span>/,'<span class="splashVersion">v'+version+'</span>')

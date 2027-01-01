@@ -6,7 +6,7 @@ launch.onclick=()=>location.replace('./')
 retry.onclick=()=>location.reload()
 async function recover(){
  const sw=navigator.serviceWorker
- if(!sw)throw Error('Offline installation is unavailable in this browser. Try Safari.')
+ if(!sw)throw Error('Offline installation is unavailable in this browser. Try Safari on iPhone or Chrome on Android.')
  const installed=async()=>{
   if(!sw.controller)return 0
   const response=await fetch('./180.png?version-check',{cache:'no-store'})
@@ -21,7 +21,7 @@ async function recover(){
   registration=await sw.register(path,{scope:'./',updateViaCache:'none'})
  }catch(error){
   const res=await fetch(path,{cache:'no-store'})
-  if([401,403].includes(res.status)||res.redirected||res.headers.get('content-type')?.includes('text/html'))throw Error('Sign in with the invited account in Safari, then reopen this link.')
+  if([401,403].includes(res.status)||res.redirected||res.headers.get('content-type')?.includes('text/html'))throw Error('Sign in with the invited account in this browser, then reopen this link.')
   if(!res.ok)throw Error('The update server returned HTTP '+res.status+'.')
   throw Error('The browser could not install the offline files ('+error.name+').')
  }
