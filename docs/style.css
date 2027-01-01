@@ -222,3 +222,5 @@ footer{justify-content:center;flex-direction:column;gap:2px}
 #acceptOrder{width:100%}
 .planActions button{white-space:nowrap}
 @media(max-width:375px){.planActions{gap:6px}.planActions button,.planActions #shareWorkout{font-size:13px;gap:4px;padding:4px}.planActions svg{width:16px;height:16px}}
+#preferences .backup-box button{width:100%;margin:8px 0}
+#preferences .backup-box h3+p{margin-top:8px}

@@ -773,7 +773,7 @@ $('#save').onclick=()=>{
 }
 $('#saved').setAttribute('aria-label','My workouts')
 $('#saved').onclick=()=>{
-modal('My workouts',(state.saved.map((w,i)=>`<div class="saved-row"><button type="button" class="open"></button><button type="button" class="rename">Rename</button><button type="button" class="delete" aria-label="Delete workout">${icon('x')}</button></div>`).join('')||'<p>No saved workouts yet.</p>')+'<div class="backup-box"><h3>Backups</h3><p id="lastBackup"></p><small id="backupSummary"></small><p>Includes workout history, your current workout, all saved workouts, the full catalogue, favourites, equipment, muscle mappings and personal descriptions.</p><button class="lime" type="button" id="export">Export full backup</button><button type="button" id="import">Restore backup</button><input hidden type="file" id="file" accept=".json,application/json"><small>A reminder appears in Form after seven days. Save the file outside this device.</small><h3>Device storage</h3><p id="protection" role="status">Checking storage…</p><button type="button" id="protect" hidden>Request persistent storage</button></div>')
+modal('My workouts',(state.saved.map((w,i)=>`<div class="saved-row"><button type="button" class="open"></button><button type="button" class="rename">Rename</button><button type="button" class="delete" aria-label="Delete workout">${icon('x')}</button></div>`).join('')||'<p>No saved workouts yet.</p>'))
 dialog.scrollTop=0
 all('.open').forEach((b,i)=>{b.textContent=state.saved[i].name+(state.saved[i].circuit?' · Circuit':'');b.style.overflow='hidden';b.onclick=()=>{let load=()=>{const saved=state.saved[i];state.currentPlan=i;showPlanHistory(false);state.circuit=!!saved.circuit;for(const key of circuitKeys)state[key]=saved[key]??circuitDefaults[key];state.items=structuredClone(saved.items);render();dialog.close();page(2)};if(state.items.length)confirmAction('Replace current workout?', 'Load saved workout',load);else load()}})
 all('.rename').forEach((button,i)=>{
@@ -799,7 +799,6 @@ all('.rename').forEach((button,i)=>{
  }
 })
 all('.delete').forEach((b,i)=>b.onclick=()=>confirmAction('Delete saved workout?','Delete',()=>{state.saved.splice(i,1);if(state.currentPlan===i)delete state.currentPlan;else if(state.currentPlan>i)state.currentPlan--;persist();$('#saved').click()}))
-setupBackups()
 }
 function updateReminder(){
  const banner=$('#backupReminder')
@@ -837,7 +836,7 @@ function exportFull(){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([file],{type:'application/json'}))
   a.download='Form-'+new Date(backup.created).toISOString().slice(0,19).replaceAll(':','-')+'.json'
-  $('#content').append(a)
+  preferences.append(a)
   a.click()
   a.remove()
   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
@@ -846,7 +845,9 @@ function exportFull(){
    const previous=state.lastBackup
    state.lastBackup=backup.created
    if(!persist()){state.lastBackup=previous;updateReminder();return}
-   $('#saved').click()
+   // Settings stays open underneath.
+   dialog.close()
+   setupBackups()
   }
  }catch{modal('Export failed','<p>Could not prepare the backup. Your data is unchanged.</p>')}
 }
@@ -863,16 +864,18 @@ function setupBackups(){
   if(!file)return
   try{
    const raw=JSON.parse(await file.text())
+   // Allow the same file to be chosen again.
+   e.target.value=''
    const next=readBackup(raw)
    const scope=raw.format===backupFormat?
     'This replaces the catalogue, workouts and descriptions with the copy from '+backupDate(next.lastBackup)+'. It contains '+raw.catalogue.exercises.filter(d=>!d.retired).length+' exercise variations.':
     'This older backup replaces workouts and any included descriptions. The catalogue stays unchanged.'
    modal('Restore backup?', '<p>'+scope+(raw.workouts?.history||raw.history?' This replaces history with '+next.history.length+' entries.':' Your workout history will be kept.')+'</p><p>'+next.saved.length+' saved workouts · '+next.items.length+' exercises in the current workout</p><button type="button" class="lime" id="restoreNow">Replace and restore</button>')
-   $('#restoreNow').onclick=()=>{dialog.close();restoreBackup(next)}
+   $('#restoreNow').onclick=()=>{dialog.close();preferences.close();restoreBackup(next)}
   }catch{modal('Invalid backup','<p>Choose a compatible Form JSON backup. Nothing was changed.</p>')}
  }
 }
-$('#backupReminder').onclick=()=>$('#saved').click()
+$('#backupReminder').onclick=()=>$('#settings').click()
 document.addEventListener('visibilitychange',updateReminder)
 if(typeof window.addEventListener==='function'){
  window.addEventListener('pageshow',updateReminder)
@@ -928,6 +931,7 @@ const offlineButton=$('#status')
 const preferences=$('#preferences')
 $('#footerVersion').textContent=$('#formVersion').textContent='Form v'+runningVersion
 $('#settings').onclick=()=>{
+ setupBackups()
  preferences.showModal()
  preferences.scrollTop=0
 }

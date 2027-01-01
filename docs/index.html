@@ -39,12 +39,13 @@
 </div></dialog><dialog id="preferences" aria-labelledby="prefTitle"><form method="dialog">
 <div class="line"><h2 id="prefTitle">Settings</h2><button value="close" class="lime">Done</button></div>
 <div id="audioSettings"><label>Circuit sounds<select id="audioMode"><option value="ambient">Mix with music</option><option value="auto">System default mix</option></select></label><button type="button" id="testBeeps">Test beeps</button><small id="audioTip"></small></div>
+<div class="backup-box"><h3>Backups</h3><p id="lastBackup"></p><small id="backupSummary"></small><p>Includes workout history, your current workout, all saved workouts, the full catalogue, favourites, equipment, muscle mappings and personal descriptions.</p><button class="lime" type="button" id="export">Export full backup</button><button type="button" id="import">Restore backup</button><input hidden type="file" id="file" accept=".json,application/json"><small>A reminder appears in Form after seven days. Save the file outside this device.</small><h3>Device storage</h3><p id="protection" role="status">Checking storage…</p><button type="button" id="protect" hidden>Request persistent storage</button></div>
 </form></dialog><dialog id="about" aria-labelledby="aboutTitle"><form method="dialog">
 <div class="line"><h2 id="aboutTitle">Offline &amp; About</h2><button value="close" class="lime">Done</button></div>
 <div class="aboutForm"><img src="180.png" width="44" height="44" alt=""><div><h3 id="formVersion"></h3><p>Author · Helder Ferreira</p><p>Last updated · <time datetime="2027-01-01">1 January 2027</time></p></div></div>
 <div role="status"><strong id="status">Offline setup…</strong><p id="offlineDetail"></p></div>
 <button type="button" id="recheck">Check again</button>
 <button type="button" id="appUpdate">Check for app updates</button>
-<details><summary>Offline use &amp; backups</summary><p>Open Form from its Home Screen icon. After the check passes, close Form and reopen it in Airplane Mode to test a cold launch.</p><p>Workouts stay on this device. Export a backup from My workouts regularly.</p></details>
+<details><summary>Offline use &amp; backups</summary><p>Open Form from its Home Screen icon. After the check passes, close Form and reopen it in Airplane Mode to test a cold launch.</p><p>Workouts stay on this device. Export a backup from Settings regularly.</p></details>
 </form></dialog><div id="toast" role="status"></div>
 <script src="data.js"></script><script src="extended.js"></script><script src="art.js"></script><script src="app.js"></script></body></html>
