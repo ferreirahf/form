@@ -190,7 +190,7 @@ function readBackup(raw){
  }
  const next={...circuitDefaults,...readTiming(data,true),sets:data.sets,reps:!data.repDefaultVersion&&data.reps===12?10:data.reps,repDefaultVersion:1,
   saved,items:plan(data),technique,view:Object.hasOwn(collections,data.view)?data.view:'favourites'}
- next.history=historyEntries(data.history===undefined?state.history:data.history)
+ next.history=historyEntries(data.history===undefined?state.history:data.history,records)
  if(Number.isInteger(data.currentPlan)&&saved[data.currentPlan])next.currentPlan=data.currentPlan
  const changes=full?data.starChanges:state.starChanges
  if(changes!==undefined){
@@ -691,11 +691,32 @@ function historyName(){
  const names=state.items.map(t=>db[t.id].name)
  return names.slice(0,2).join(' + ')+(names.length>2?' + '+(names.length-2)+' more':'')
 }
-function historyEntries(entries){
+// What was done travels with the entry, since plans change later. Entries from
+// before v56 have no details, and unreadable details never block the history.
+function historyRun(run,records){
+ const whole=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max
+ if(!run||!Array.isArray(run.items)||!run.items.length||run.items.length>records.length)return
+ if(run.circuit&&!(whole(run.rounds,1000)&&run.rounds&&whole(run.total,1e7)))return
+ const items=[]
+ for(const t of run.items){
+  if(!t||!records[t.id]||!(run.circuit?whole(t.seconds,1e5):whole(t.sets,1000)&&whole(t.reps,1e5)))return
+  items.push({id:t.id,...(run.circuit?{seconds:t.seconds}:{sets:t.sets,reps:t.reps}),...(t.skipped===true?{skipped:true}:{})})
+ }
+ return run.circuit?{circuit:true,rounds:run.rounds,total:run.total,items}:{items}
+}
+function currentRun(){
+ if(state.circuit)return {circuit:true,rounds:state.rounds,total:Math.round(session.total/1000),items:state.items.map(t=>({id:t.id,seconds:t.workSeconds??state.workSeconds}))}
+ // Once anything is ticked, the rest counts as skipped. With no ticks, everything was done.
+ const ticks=Array.from(all('#runList input'),box=>box.checked)
+ const some=ticks.includes(true)
+ return {items:state.items.map(({id,sets,reps},i)=>({id,sets,reps,...(some&&!ticks[i]?{skipped:true}:{})}))}
+}
+function historyEntries(entries,records=db){
  checkBackup(Array.isArray(entries))
- return entries.map(({name,completed})=>{
+ return entries.map(({name,completed,run})=>{
   checkBackup(typeof name==='string'&&name.trim()&&Number.isSafeInteger(completed)&&completed>0&&completed<8640000000000000)
-  return {name,completed}
+  const details=historyRun(run,records)
+  return details?{name,completed,run:details}:{name,completed}
  }).sort((a,b)=>b.completed-a.completed)
 }
 function showPlanHistory(history){
@@ -709,8 +730,8 @@ function renderHistory(){
  $('#clearHistory').disabled=!state.history.length
  $('#historyList').innerHTML=state.history.map(({name,completed},i)=>{
   const date=new Date(completed)
-  return `<li><div><strong>${escapeCue(name)}</strong><time datetime="${date.toISOString()}">${backupDate(completed)}</time></div><button type="button" data-remove-run="${i}">Delete</button></li>`
- }).join('')||'<li>Completed workouts will appear here. Circuits save automatically when the timer ends. For other workouts, tap Finish workout.</li>'
+  return `<li><button type="button" class="historyOpen" data-open-run="${i}" aria-haspopup="dialog"><strong>${escapeCue(name)}</strong><time datetime="${date.toISOString()}">${backupDate(completed)}</time></button><button type="button" data-remove-run="${i}">Delete</button></li>`
+ }).join('')||'<li>Completed workouts will appear here. Tap Finish workout at the end of a workout to add it.</li>'
 }
 function updateHistory(entries){
  const previous=state.history
@@ -724,8 +745,28 @@ function updateHistory(entries){
  return true
 }
 function recordRun(){
- const entry={name:historyName(),completed:Date.now()}
+ const entry={name:historyName(),completed:Date.now(),run:currentRun()}
  return updateHistory([entry,...state.history].sort((a,b)=>b.completed-a.completed))
+}
+function showHistoryRun(entry){
+ const date='<p>'+backupDate(entry.completed)+'</p>'
+ const run=entry.run
+ if(!run)return modal(entry.name,date+'<p>Form didn’t keep the exercises for this workout. Workouts you finish from now on include them.</p>')
+ const done=run.items.filter(t=>!t.skipped).map(t=>db[t.id])
+ const primary=new Set(done.flatMap(d=>d.p)),secondary=new Set(done.flatMap(d=>d.s))
+ const count=done.length+(done.length===1?' exercise':' exercises')
+ const sets=run.circuit?0:run.items.reduce((sum,t)=>sum+(t.skipped?0:t.sets),0)
+ const summary=run.circuit?'Circuit · '+run.rounds+(run.rounds===1?' round':' rounds')+' · '+runTime(run.total)+' total':count+' · '+sets+(sets===1?' set':' sets')
+ modal(entry.name,date+'<p><strong>'+summary+'</strong></p><div class="historyMap">'+anatomy(false,primary,secondary)+anatomy(true,primary,secondary)+'</div><p class="historyKey"><span>Primary</span><span>Secondary</span></p><ul class="historyItems">'+run.items.map(t=>{
+  const d=db[t.id],unit=d.timed?'min':d.seconds?'sec':'reps'
+  const dose=run.circuit?t.seconds+' s<small>per round</small>':t.sets+' × '+t.reps+'<small>'+unit+(d.k===2?' / side':'')+'</small>'
+  return '<li'+(t.skipped?' class="skipped"':'')+'>'+picButton(d)+'<div><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></div><span class="runDose">'+(t.skipped?'<small>Not ticked</small>':dose)+'</span></li>'
+ }).join('')+'</ul>')
+ dialog.scrollTop=0
+ $('#content .historyItems').onclick=e=>{
+  // The movement takes over this dialog, so closing it returns to the workout.
+  if(openMotion(e))dialog.addEventListener('close',()=>showHistoryRun(entry),{once:true})
+ }
 }
 $('#currentTab').onclick=()=>showPlanHistory(false)
 $('#historyTab').onclick=()=>showPlanHistory(true)
@@ -733,18 +774,21 @@ $('#clearHistory').onclick=()=>{
  if(state.history.length)confirmAction('Clear all workout history?', 'Clear all history',()=>updateHistory([]))
 }
 $('#historyList').onclick=e=>{
+ const open=e.target.closest('[data-open-run]')
+ if(open?.dataset.openRun!==undefined)return showHistoryRun(state.history[Number(open.dataset.openRun)])
  const button=e.target.closest('[data-remove-run]')
  if(!button)return
  const entry=state.history[Number(button.dataset.removeRun)]
  if(entry)confirmAction('Delete “'+entry.name+'” from history?', 'Delete entry',()=>updateHistory(state.history.filter(row=>row!==entry)))
 }
 $('#finishRun').onclick=()=>{
- if(state.circuit||!state.items.length||$('#finishRun').disabled)return
+ if(state.circuit&&!session?.done||!state.items.length||$('#finishRun').disabled)return
  if(!recordRun()){
   $('#finishRun').textContent='Could not save · Retry'
   return
  }
  $('#finishRun').disabled=true
+ if(session)session.logged=true
  $('#runner').close()
  notice('Workout added to History')
 }
@@ -895,7 +939,7 @@ if(typeof window.addEventListener==='function'){
 }
 $('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>The suggested order starts with jumps and explosive lifts, then exercises that use several joints, single-joint exercises, core, cardio and stretches. It avoids working the same muscles back to back where possible. Circuits mix strength and core exercises to alternate muscles more. If one exercise matters most to you, do it early.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
 // Look for a new worker without refreshing a live workout or discarding edits.
-const runningVersion=55
+const runningVersion=56
 let readyVersion=0,updatePending=false,lastUpdateCheck=0
 async function detectInstalledUpdate(){
  try{
@@ -1430,7 +1474,122 @@ function stopTicks(){
  clearInterval(session.interval)
  session.interval=null
 }
+// The movement under the clock: the current exercise, or the next one during a rest.
+let stage=null
+let stageOn=true
+try{stageOn=localStorage.formRunAnimation!=='off'}catch{}
+$('#runAnimation').checked=stageOn
+$('#runAnimation').onchange=e=>{
+ stageOn=e.target.checked
+ try{localStorage.formRunAnimation=stageOn?'on':'off'}catch{}
+}
+function showStage(d,label){
+ const key=d?d.id+label:''
+ if((stage?.key||'')===key)return
+ stage=d?{key}:null
+ $('#runStage').hidden=!d
+ if(!d){$('#stageArt').innerHTML='';return}
+ $('#stageLabel').textContent=label+' · '+d.name
+ const art=$('#stageArt'),mine=stage
+ if(!motion.has(d)){art.innerHTML=pic(d);return}
+ art.innerHTML='<svg viewBox="0 0 120 114" role="img" aria-label="Animation of '+d.name+'"></svg>'
+ if(!$('#runner').open)return
+ const svg=art.querySelector('svg'),start=performance.now()
+ const tick=now=>{
+  if(stage!==mine||!$('#runner').open)return
+  svg.innerHTML=motion.draw(d,motion.at(d,Math.max(0,now-start)))
+  requestAnimationFrame(tick)
+ }
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)svg.innerHTML=motion.draw(d,.5)
+ else tick(start)
+}
+// A generated crowd: applause, a swelling roar and a few rising voices. No audio file is needed.
+function playCheer(ctx){
+ const rate=ctx.sampleRate,length=3.8,at=ctx.currentTime+.75
+ const noise=()=>Math.random()*2-1
+ const claps=ctx.createBuffer(1,rate*length,rate),clap=claps.getChannelData(0)
+ const roar=ctx.createBuffer(1,rate*length,rate),crowd=roar.getChannelData(0)
+ for(let i=0;i<crowd.length;i++)crowd[i]=noise()
+ for(let n=0;n<230;n++){
+  const from=Math.floor(Math.random()*(length-.1)*rate),level=.25+Math.random()*.75,decay=rate*(.006+Math.random()*.008)
+  for(let i=0;i<decay*6&&from+i<clap.length;i++)clap[from+i]+=noise()*level*Math.exp(-i/decay)
+ }
+ const master=ctx.createGain()
+ master.gain.setValueAtTime(0,at)
+ master.gain.linearRampToValueAtTime(1.2,at+.25)
+ master.gain.setValueAtTime(1.2,at+2)
+ master.gain.linearRampToValueAtTime(0,at+length)
+ master.connect(ctx.destination)
+ const layer=(source,type,frequency,q,level)=>{
+  const filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+  filter.type=type;filter.frequency.value=frequency;filter.Q.value=q;gain.gain.value=level
+  source.connect(filter);filter.connect(gain);gain.connect(master)
+  source.start(at);source.stop(at+length)
+ }
+ const play=buffer=>{const source=ctx.createBufferSource();source.buffer=buffer;return source}
+ layer(play(claps),'bandpass',1700,.7,.7)
+ layer(play(roar),'bandpass',900,1.1,.22)
+ layer(play(roar),'bandpass',2400,1.4,.08)
+ for(let n=0;n<9;n++){
+  const voice=ctx.createOscillator(),pitch=230+Math.random()*260,from=at+Math.random()*.5
+  voice.type='sawtooth'
+  voice.frequency.setValueAtTime(pitch,from)
+  voice.frequency.linearRampToValueAtTime(pitch*1.5,from+.5)
+  voice.frequency.linearRampToValueAtTime(pitch*1.1,at+length)
+  layer(voice,'bandpass',850+Math.random()*500,2.5,.05)
+ }
+ return .75+length
+}
+let cheering=null
+function stopCheer(){
+ if(!cheering)return
+ clearTimeout(cheering.timer)
+ releaseAudio(cheering)
+ cheering=null
+}
+function throwConfetti(){
+ const canvas=$('#confetti')
+ if(!$('#runner').open||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const scale=Math.min(2,devicePixelRatio||1),w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight
+ canvas.width=w*scale;canvas.height=h*scale
+ const pen=canvas.getContext('2d'),colours=['#70a84a','#c0fa61','#e96b0a','#ffb575','#3f7fd1','#f2c230','#17212c']
+ const bits=Array.from({length:140},(_,i)=>{
+  const left=i%2,power=.55+Math.random()*.6
+  return {x:left?0:w,y:h*.62,vx:(left?1:-1)*w*power*(.3+Math.random()*.7),vy:-h*(.55+Math.random()*.65),size:6+Math.random()*6,spin:Math.random()*6,turn:3+Math.random()*9,colour:colours[i%colours.length]}
+ })
+ const start=performance.now(),run=session
+ let last=start
+ const tick=now=>{
+  const passed=(now-start)/1000,dt=Math.min(.05,Math.max(0,now-last)/1000)
+  last=now
+  pen.setTransform(scale,0,0,scale,0,0)
+  pen.clearRect(0,0,w,h)
+  if(passed>4.5||session!==run||!$('#runner').open)return
+  pen.globalAlpha=Math.min(1,(4.5-passed)/.8)
+  for(const b of bits){
+   b.vy+=h*.95*dt;b.vx*=1-1.1*dt;if(b.vy>h*.35)b.vy=h*.35
+   b.x+=b.vx*dt;b.y+=b.vy*dt;b.spin+=b.turn*dt
+   pen.save();pen.translate(b.x,b.y);pen.rotate(b.spin);pen.scale(1,Math.cos(b.spin*1.7))
+   pen.fillStyle=b.colour;pen.fillRect(-b.size/2,-b.size/3,b.size,b.size*.66);pen.restore()
+  }
+  requestAnimationFrame(tick)
+ }
+ tick(start)
+}
+// Skip the sound when Form was in the background as the circuit ended.
+function celebrate(r,late){
+ const audio=r.audio
+ if(audio?.ctx&&late<3000&&!document.hidden){
+  r.audio=null
+  cheering={audio}
+  try{cheering.timer=setTimeout(stopCheer,playCheer(audio.ctx)*1000+200)}
+  catch{stopCheer()}
+ }
+ throwConfetti()
+}
 function endRun(){
+ stopCheer()
+ showStage(null)
  stopTicks()
  session=null
  $('#runList').innerHTML=''
@@ -1446,9 +1605,12 @@ function paintClock(now){
  const step=r.steps[r.index]
  let phase=preparing?'Get ready':step?(step.rest?(step.between?'Rest between rounds':'Rest'):db[step.id].name):'Workout complete'
  if(!step){
+  if(!r.done){
+   r.done=true
+   celebrate(r,r.started===null?0:r.banked+now-r.started-r.total)
+   $('#finishRun').hidden=false
+  }
   stopTicks()
-  if(!r.logged)r.logged=recordRun()
-  if(!r.logged)phase='Complete · History unavailable'
   r.banked=r.total
   r.started=null
  }
@@ -1457,6 +1619,9 @@ function paintClock(now){
   r.preparing=preparing
   r.mode=mode
   $('#runControl').textContent=mode
+  $('#runControl').classList.toggle('lime',!!step)
+  const shown=!stageOn||!step||mode==='Start'?null:preparing||!step.rest?step:r.steps[r.index+1]
+  showStage(shown&&db[shown.id],preparing||step?.rest?'Next':'Now')
   $('#runPhase').textContent=(mode==='Resume'?'Paused · ':'')+phase
   $('#runRound').textContent='Round '+(step?.round??r.rounds)+' of '+r.rounds
   $('#runClock').dataset.phase=step?.rest?'rest':'work'
@@ -1479,6 +1644,8 @@ function paintClock(now){
  }
 }
 function resetClock(){
+ stopCheer()
+ $('#finishRun').hidden=true
  const steps=runSchedule(state.items,state.rounds)
  session={steps,cues:circuitCues(steps),rounds:state.rounds,total:steps[steps.length-1].end,banked:0,started:null,index:0}
  $('#runList').innerHTML=roundList(steps)
@@ -1505,7 +1672,10 @@ $('#runWorkout').onclick=()=>{
 $('#runControl').onclick=()=>{
  const now=Date.now()
  if(!session)return
- if(session.index===session.steps.length)resetClock()
+ if(session.done){
+  if(!session.logged)return confirmAction('Restart without saving?','Restart',()=>{resetClock();$('#runControl').onclick()})
+  resetClock()
+ }
  const r=session
  if(r.started===null){
   if(!r.paused)r.banked=-3000
@@ -1521,12 +1691,16 @@ $('#runControl').onclick=()=>{
  }
  paintClock(now)
 }
-$('#runClose').onclick=()=>$('#runner').close()
+$('#runClose').onclick=()=>{
+ if(session?.done&&!session.logged)confirmAction('Leave without saving to History?','Leave without saving',()=>$('#runner').close())
+ else $('#runner').close()
+}
 $('#runner').addEventListener('close',endRun)
 // Android's back gesture asks to close the run screen. Confirm before losing progress.
 $('#runner').addEventListener('cancel',e=>{
  const timing=session&&(session.started!==null||session.paused)&&session.index<session.steps.length
  const ticked=!session&&!$('#finishRun').disabled&&$('#runList').querySelector(':checked')
+ if(session?.done&&!session.logged){e.preventDefault();return $('#runClose').onclick()}
  if(!timing&&!ticked)return
  e.preventDefault()
  confirmAction('Leave this workout?','Leave workout',()=>$('#runner').close())
