@@ -932,6 +932,10 @@ $('#settings').onclick=()=>{
  preferences.scrollTop=0
 }
 preferences.onclose=()=>stopPreview()
+$('#aboutButton').onclick=()=>{
+ $('#about').showModal()
+ $('#about').scrollTop=0
+}
 $('#recheck').onclick=()=>offline()
 $('#appUpdate').onclick=()=>openFormUpdate()
 render()
