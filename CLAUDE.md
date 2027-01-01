@@ -1,0 +1,11 @@
+# Form development instructions
+
+- Maintain this English, light-mode, iPhone-first PWA by Helder Ferreira. Start from the supplied v53 implementation. Keep the app static, offline-capable and usable without external assets or a build service.
+- Run commands from this directory. Use Node.js 24 for parity with the baseline. No npm install. Run `sh verify.sh` to rebuild and execute all tests. Serve with `python3 -m http.server 8080 --bind 127.0.0.1 --directory docs`. Visit http://127.0.0.1:8080/ in a clean browser profile. A previously active worker can mask local changes.
+- Edit docs/index.html, docs/style.css, docs/app.js, docs/art.js, docs/data.js, docs/extended.js, docs/recover.js or worker.js as appropriate. Do not hand-edit docs/sw.js, docs/live.html or docs/live-* copies. The build updates the splash version and recovery target.
+- For a release, increment the integer in `const runningVersion=53` (or its current equivalent) without changing the declaration format. Update both parts of the Settings date in docs/index.html. Rebuild, test and include generated files. Keep paths relative and preserve docs/.nojekyll.
+- Maintain array-index IDs, including retired records. Append new records after all existing assignments and before collection derivation. Never sort db in place. Keep positional muscle keys and source aliases stable. Verify existing plans and form-full-v1 round trips.
+- Ship no default favourites or equipment. `curated` marks Form's own records and is not a user preference. User choices live in `state.starChanges` and `state.equipment`. Keep `readChoices` and `readBackup` converting data from v53 and earlier.
+- No live data, credentials or user backups in Git. Avoid destructive restore, storage clearing, forced updates mid-workout and force pushes. Test migration in isolation. Keep existing and new installations until verified.
+- Keep audio and background claims conservative. Exercise cues, real device storage, user activation and iPhone mixing require physical tests.
+- See ../Form-Handoff.md in the original transfer package for the baseline, calculations, source locations and release checklist. The reference folder is outside this project. It is not required in production.

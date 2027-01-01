@@ -1,0 +1,71 @@
+const fs=require('fs'),assert=require('assert'),read=x=>fs.readFileSync('docs/'+x,'utf8')
+const controls=['favourites','home','all'].map(view=>({dataset:{view},setAttribute(k,v){this[k]=v}}))
+const nodes={},document={addEventListener(){},querySelector:s=>nodes[s]??={value:'',style:{},focus(){},addEventListener(){},setAttribute(){},classList:{toggle(){}}},querySelectorAll:s=>s==='.collections button'?controls:s==='section'?[document.querySelector('section')]:[]},window={scrollTo(){}},localStorage={}
+$('dialog').showModal=$('dialog').close=()=>{}
+function $(s){return document.querySelector(s)}
+eval(['data.js','extended.js','art.js','app.js'].map(read).join('\n')+`
+assert.equal(state.circuit,false)
+assert($('#circuitFields').hidden)
+assert(!$('#strengthFields').hidden)
+state.items=[{id:6,sets:3,reps:9},{id:1012,sets:2,reps:45},{id:55,sets:1,reps:10}]
+render()
+const standard=$('#stats').innerHTML
+const toggle=checked=>$('#circuit').onchange({target:{checked}})
+toggle(true)
+assert($('#strengthFields').hidden)
+assert(!$('#circuitFields').hidden)
+assert.equal(activeSeconds(state.items),180)
+assert.equal(state.rounds,3)
+assert.equal(state.workSeconds,60)
+assert.equal(state.rest,30)
+assert($('#stats').innerHTML.includes('12 min'))
+assert($('#stats').innerHTML.includes('3:00'))
+assert(!$('#work').innerHTML.includes('data-key="sets"'))
+assert($('#work').innerHTML.includes('Time (sec)'))
+assert($('#work').innerHTML.includes('Rest (sec)'))
+$('#workSeconds').value='120';$('#workSeconds').onchange()
+$('#rest').value='45';$('#rest').onchange()
+function change(item,key,value){$('#work').onchange({target:{dataset:{item,key},value}})}
+change(6,'workSeconds','30')
+change(1012,'rest','0')
+assert($('#stats').innerHTML.includes('15:45 min'))
+assert($('#stats').innerHTML.includes('2:15'))
+$('#rounds').value='2';$('#rounds').onchange()
+assert.equal(circuitDuration(state.items),'10:30 min')
+assert($('#restNote').textContent.includes('2 rounds'))
+assert.equal(state.items[0].reps,9)
+$('#save').onclick()
+$('#name').value='Intervals'
+$('#commit').onclick()
+const saved=readBackup(JSON.parse(JSON.stringify(fullBackup())))
+assert(saved.circuit&&saved.saved[0].circuit)
+assert.equal(saved.saved[0].items[0].workSeconds,30)
+assert.equal(saved.saved[0].rounds,2)
+assert.equal(saved.rounds,2)
+assert.equal(saved.saved[0].items[1].rest,0)
+toggle(false)
+assert.equal($('#stats').innerHTML,standard)
+assert($('#work').innerHTML.includes('selected>45<'))
+toggle(true)
+assert.equal(activeSeconds(state.items),270)
+state.items=[]
+render()
+assert($('#stats').innerHTML.includes('0 min'))
+state.items=saved.items.slice(0,1)
+render()
+assert($('#stats').innerHTML.includes('0 s'))
+assert($('#stats').innerHTML.includes('1 min'))
+const invalid=JSON.parse(JSON.stringify(fullBackup()))
+invalid.workouts.items[0].workSeconds=-1
+assert.throws(()=>readBackup(invalid))
+const legacy={sets:3,reps:10,circuit:true,minutes:1.5,rest:15,items:[{id:6,sets:3,reps:10,minutes:0.5,rest:20}],saved:[{name:'Old',circuit:true,minutes:60,rest:60,items:[{id:6,sets:3,reps:10,minutes:60,rest:30}]}]}
+for(const migrated of [readBackup(legacy),applyDefaults(JSON.parse(JSON.stringify(legacy)))]){
+ assert.equal(migrated.workSeconds,90)
+ assert.equal(migrated.items[0].workSeconds,30)
+ assert.equal(migrated.items[0].rest,20)
+ assert.equal(migrated.saved[0].rounds,3)
+ assert.equal(migrated.saved[0].items[0].workSeconds,3600)
+}
+assert.throws(()=>readBackup({...legacy,rounds:0}))
+console.log('Circuit defaults, timings, rest, mode changes, save and restore passed')
+`)
