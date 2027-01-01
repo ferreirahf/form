@@ -583,11 +583,15 @@ function suggestedOrder(items){
  spreadMuscles(result,block)
  return result.map(x=>x.item)
 }
+const orderSources=[['ACSM, 2009','https://pubmed.ncbi.nlm.nih.gov/19204579/'],['Nunes et al., 2021','https://pubmed.ncbi.nlm.nih.gov/32077380/'],['Eddens et al., 2018','https://pubmed.ncbi.nlm.nih.gov/28917030/'],['Zhang et al., 2025','https://pmc.ncbi.nlm.nih.gov/articles/PMC12011898/']]
+function orderReason(){
+ return '<p>'+(state.circuit?'Explosive moves come first while you are fresh, then strength and core exercises are mixed, with cardio and stretches last.':'Explosive moves and multi-joint lifts come first because strength improves most in the exercises you do while fresh, followed by single-joint exercises, core, cardio and stretches.')+' Exercises for the same muscles are kept apart where possible, because working one muscle back to back can reduce how much you lift.</p><p class="sources">References: '+orderSources.map(([name,url])=>'<a href="'+url+'" target="_blank" rel="noopener">'+name+'</a>').join(' · ')+'</p>'
+}
 function orderSuggestion(items){
  if(items.length<2)return ''
  const order=suggestedOrder(items)
  const same=order.every((item,i)=>item===items[i])
- return '<article id="runningOrder"><h3>Suggested order</h3><ol>'+order.map(item=>'<li>'+db[item.id].name+'</li>').join('')+'</ol>'+(same?'<p role="status">Your workout follows this order.</p>':'<button type="button" class="lime" id="acceptOrder">Use this order</button>')+'</article>'
+ return '<article id="runningOrder"><h3>Suggested order</h3>'+orderReason()+'<ol>'+order.map(item=>'<li>'+db[item.id].name+'</li>').join('')+'</ol>'+(same?'<p role="status">Your workout follows this order.</p>':'<button type="button" class="lime" id="acceptOrder">Use this order</button>')+'</article>'
 }
 $('#coverage').onclick=e=>{
  if(!e.target.closest('#acceptOrder'))return
