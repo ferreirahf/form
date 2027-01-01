@@ -29,7 +29,7 @@ const html=$('#runList').innerHTML
 assert(html.includes('Dumbbell')&&html.includes('Chin-up')&&html.includes('Pull-up Station')&&html.includes('3 × 10')&&html.includes('class="pic"'))
 assert($('#runClock').hidden)
 $('#runClose').onclick()
-state.circuit=true;state.rounds=2
+state.circuit=true;state.rounds=2;state.roundRest=0
 run()
 assert.equal(session.total,70000)
 assert.equal(session.steps.length,6)

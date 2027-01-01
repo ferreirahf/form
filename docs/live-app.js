@@ -11,7 +11,7 @@ if(typeof document.getElementById==='function'){
 all('i').forEach(el=>el.innerHTML=icon(el.dataset.i))
 const alphabetical=values=>[...new Set(values)].sort((a,b)=>a.localeCompare(b,'en'))
 const defaultReps=10
-const circuitDefaults={rounds:3,workSeconds:60,rest:30,roundRest:0}
+const circuitDefaults={rounds:3,workSeconds:60,rest:30,roundRest:60}
 const circuitChoices={
  rounds:Array.from({length:50},(_,i)=>i+1),
  workSeconds:[...Array.from({length:24},(_,i)=>(i+1)*5),...Array.from({length:12},(_,i)=>135+i*15),...Array.from({length:110},(_,i)=>330+i*30)],
@@ -32,7 +32,8 @@ function readTiming(data,plan=false){
   checkBackup(data.rounds===undefined||circuitChoices.rounds.includes(data.rounds))
   result.rounds=data.rounds??circuitDefaults.rounds
   checkBackup(data.roundRest===undefined||circuitChoices.roundRest.includes(data.roundRest))
-  result.roundRest=data.roundRest??circuitDefaults.roundRest
+  // Workouts made before this setting existed keep their original length.
+  result.roundRest=data.roundRest??(data.items?.length?0:circuitDefaults.roundRest)
  }
  for(const key of timingKeys){
   let value=data[key]

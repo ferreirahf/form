@@ -28,7 +28,7 @@ assert(output.every(t=>t[2]<canvas.height))
 assert($('#shareWorkout').disabled)
 state.items=items.slice(0,4);render()
 assert(!$('#shareWorkout').disabled)
-state.circuit=true
+state.circuit=true;state.roundRest=0
 output.length=0
 workoutImage([{id:6,sets:3,reps:10,workSeconds:90,rest:30},{id:55,sets:1,reps:5,workSeconds:120,rest:45}])
 const circuitLabels=output.map(t=>t[0])
