@@ -11,12 +11,14 @@ if(typeof document.getElementById==='function'){
 all('i').forEach(el=>el.innerHTML=icon(el.dataset.i))
 const alphabetical=values=>[...new Set(values)].sort((a,b)=>a.localeCompare(b,'en'))
 const defaultReps=10
-const circuitDefaults={rounds:3,workSeconds:60,rest:30}
+const circuitDefaults={rounds:3,workSeconds:60,rest:30,roundRest:0}
 const circuitChoices={
  rounds:Array.from({length:50},(_,i)=>i+1),
  workSeconds:[...Array.from({length:24},(_,i)=>(i+1)*5),...Array.from({length:12},(_,i)=>135+i*15),...Array.from({length:110},(_,i)=>330+i*30)],
  rest:Array.from({length:61},(_,i)=>i*5)
 }
+circuitChoices.roundRest=circuitChoices.rest
+// Intervals that each exercise can override.
 const timingKeys=['workSeconds','rest']
 const circuitKeys=Object.keys(circuitDefaults)
 function timingOptions(key,value){
@@ -29,6 +31,8 @@ function readTiming(data,plan=false){
   result.circuit=!!data.circuit
   checkBackup(data.rounds===undefined||circuitChoices.rounds.includes(data.rounds))
   result.rounds=data.rounds??circuitDefaults.rounds
+  checkBackup(data.roundRest===undefined||circuitChoices.roundRest.includes(data.roundRest))
+  result.roundRest=data.roundRest??circuitDefaults.roundRest
  }
  for(const key of timingKeys){
   let value=data[key]
@@ -48,8 +52,12 @@ function activeSeconds(items){
 function circuitRest(items){
  return items.slice(0,-1).reduce((sum,t)=>sum+(t.rest??state.rest),0)
 }
+// Rest between rounds applies after every round except the last.
+function totalRest(items){
+ return items.length?circuitRest(items)*state.rounds+state.roundRest*(state.rounds-1):0
+}
 function circuitDuration(items){
- const seconds=(activeSeconds(items)+circuitRest(items))*state.rounds
+ const seconds=activeSeconds(items)*state.rounds+totalRest(items)
  return seconds%60?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' min':seconds/60+' min'
 }
 function circuitFields(t){
@@ -61,7 +69,7 @@ function syncMode(){
  $('#circuitFields').hidden=!state.circuit
  $('#circuitNote').hidden=!state.circuit
  $('#restNote').hidden=!state.circuit||!state.items.length
- if(state.circuit)$('#restNote').textContent=state.rounds+(state.rounds===1?' round':' rounds')+' · '+circuitDuration(state.items)+' total. Rest between exercises only.'
+ if(state.circuit)$('#restNote').textContent=state.rounds+(state.rounds===1?' round':' rounds')+' · '+circuitDuration(state.items)+' total. '+(state.roundRest&&state.rounds>1?'Includes '+state.roundRest+' s rest between rounds.':'Rest between exercises only.')
  for(const key of circuitKeys)$('#'+key).value=state[key]
 }
 
@@ -294,7 +302,7 @@ for(const key of circuitKeys){
  field.innerHTML=timingOptions(key,state[key])
  field.onchange=()=>{
   state[key]=Number(field.value)
-  if(key!=='rounds')for(const item of state.items)item[key]=state[key]
+  if(timingKeys.includes(key))for(const item of state.items)item[key]=state[key]
   render()
  }
 }
@@ -526,7 +534,7 @@ persist();library()
 if(!state.items.length)delete state.currentPlan
 let items=state.items,ex=items.map(x=>db[x.id]),n=items.length,total=items.reduce((sum,t)=>sum+t.sets,0)
 const time=items.reduce((sum,t)=>sum+t.sets*t.reps*(db[t.id].timed?60:db[t.id].k*(db[t.id].seconds?1:3))+60*(t.sets-1),0)+120*Math.max(0,n-1)
-const restSeconds=state.circuit?circuitRest(items)*state.rounds:0
+const restSeconds=state.circuit?totalRest(items):0
 const restLabel=restSeconds<60?restSeconds+' s':Math.floor(restSeconds/60)+':'+String(restSeconds%60).padStart(2,'0')
 $('#stats').innerHTML=[[icon('clock')+(state.circuit?circuitDuration(items):Math.ceil(time/60)+' min'),'Est. time'],[n,'Exercises'],state.circuit?[restLabel,restSeconds<60?'Rest (total)':'Rest (m:ss)']:[total,'Total sets']].map(([a,b])=>`<div class="metric"><strong>${a}</strong><small>${b}</small></div>`).join('')
 let p=new Set(ex.flatMap(d=>d.p)),s=new Set(ex.flatMap(d=>d.s)),m=new Set(ex.flatMap(d=>d.m)),g=new Set([...p,...s])
@@ -663,7 +671,7 @@ function savePlan(index,name){
  const oldIndex=state.currentPlan
  state.currentPlan=index<0?0:index
  const previous=state.saved
- const plan={name,circuit:state.circuit,rounds:state.rounds,workSeconds:state.workSeconds,rest:state.rest,items:structuredClone(state.items)}
+ const plan={name,circuit:state.circuit,rounds:state.rounds,workSeconds:state.workSeconds,rest:state.rest,roundRest:state.roundRest,items:structuredClone(state.items)}
  state.saved=index<0?[plan,...previous]:previous.map((w,i)=>i===index?plan:w)
  if(!persist()){
   state.currentPlan=oldIndex
@@ -801,7 +809,7 @@ if(typeof window.addEventListener==='function'){
  window.addEventListener('pageshow',updateReminder)
  window.setInterval(updateReminder,60000)
 }
-$('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. There is no extra rest after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
+$('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
 // Look for a new worker without refreshing a live workout or discarding edits.
 const runningVersion=54
 let readyVersion=0,updatePending=false,lastUpdateCheck=0
@@ -1047,7 +1055,8 @@ function workoutImage(items){
   const dose=state.circuit?(items[i].workSeconds??state.workSeconds)+' s · '+(i===items.length-1?'—':(items[i].rest??state.rest)+' s'):sets+' × '+reps+(d.timed?' min':d.seconds?' sec':'')+(d.k===2?' / side':'')
   return {lines,dose,equipment,height:Math.max(98,lines.length*43+42,equipment.length*39+42)}
  })
- const height=990+rows.reduce((sum,r)=>sum+r.height,0)
+ const roundNote=state.circuit&&state.roundRest&&state.rounds>1?'Rest between rounds · '+state.roundRest+' s':''
+ const height=990+(roundNote?60:0)+rows.reduce((sum,r)=>sum+r.height,0)
  const scale=Math.min(1,8192/height)
  canvas.width=Math.ceil(1080*scale)
  canvas.height=Math.ceil(height*scale)
@@ -1093,6 +1102,7 @@ function workoutImage(items){
   y+=height
   rect(60,y-1,960,2,'#e1e6eb')
  })
+ if(roundNote)text(roundNote,60,y+56,32,600,muted)
  return canvas
 }
 
@@ -1142,6 +1152,10 @@ function runSchedule(items,rounds){
     steps.push({round,rest:true,seconds:rest,end})
    }
   })
+  if(state.roundRest&&round<rounds){
+   end+=state.roundRest*1000
+   steps.push({round,rest:true,between:true,seconds:state.roundRest,end})
+  }
  }
  return steps
 }
@@ -1162,7 +1176,7 @@ function standardList(items){
 function roundList(steps){
  return steps.map((step,i)=>{
   const heading=steps[i-1]?.round!==step.round?'<h3>Round '+step.round+'</h3>':''
-  const content=step.rest?icon('clock')+'<span class="runName">Rest</span>':runExercise(db[step.id])
+  const content=step.rest?icon('clock')+'<span class="runName">'+(step.between?'Rest between rounds':'Rest')+'</span>':runExercise(db[step.id])
   return heading+'<div class="runItem'+(step.rest?' runRest':'')+'" id="step-'+i+'">'+content+'<b>'+step.seconds+' s</b></div>'
  }).join('')
 }
@@ -1292,7 +1306,7 @@ function paintClock(now){
  const previous=r.index
  while(r.index<r.steps.length&&ms>=r.steps[r.index].end)r.index++
  const step=r.steps[r.index]
- let phase=preparing?'Get ready':step?(step.rest?'Rest':db[step.id].name):'Workout complete'
+ let phase=preparing?'Get ready':step?(step.rest?(step.between?'Rest between rounds':'Rest'):db[step.id].name):'Workout complete'
  if(!step){
   stopTicks()
   if(!r.logged)r.logged=recordRun()

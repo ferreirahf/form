@@ -123,7 +123,7 @@ button.technique span{display:block;white-space:pre-wrap;color:#39495b;font-weig
 #list .starRow .row{min-width:0}
 #list .starRow .add{flex-shrink:0}
 @media(max-width:360px){#list .starRow .pic,#list .starFamily summary .pic{width:38px;height:40px}#list .starRow .row{gap:6px;padding-inline:0}.starFamily>.star{top:11px}}
-#circuitFields{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#circuitFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
 #circuitFields select{padding:0 24px 0 10px;background-position:right 7px center}
 @media(max-width:360px){#circuitFields{gap:6px}#circuitFields label{font-size:13px}}
 .planActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 10px}

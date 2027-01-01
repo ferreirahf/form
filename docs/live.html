@@ -7,8 +7,8 @@
 <div class="collections" role="group" aria-label="Catalogue view"><button data-view="favourites">Favourites</button><button data-view="home">My Equipment</button><button data-view="all">All Exercises</button></div>
 <button type="button" id="myGear" aria-haspopup="dialog" hidden></button>
 <label class="modeSwitch">Circuit<input type="checkbox" role="switch" id="circuit"></label>
-<div class="pair" id="circuitFields" hidden><label>Rounds<select id="rounds"></select></label><label>Time (sec)<select id="workSeconds"></select></label><label>Rest (sec)<select id="rest"></select></label></div>
-<small id="circuitNote" hidden>Time and rest apply to each exercise. Adjust individual intervals in Workout.</small>
+<div class="pair" id="circuitFields" hidden><label>Rounds<select id="rounds"></select></label><label>Time (sec)<select id="workSeconds"></select></label><label>Rest (sec)<select id="rest"></select></label><label>Between rounds (sec)<select id="roundRest"></select></label></div>
+<small id="circuitNote" hidden>Time and rest apply to each exercise. Between rounds is the rest after each full round. Adjust individual intervals in Workout.</small>
 <div class="pair" id="strengthFields"><label>Sets<select id="sets"></select></label><label>Reps<select id="reps"></select></label></div>
 <div class="search"><i data-i="search"></i><input id="query" type="search" placeholder="Search exercises" aria-label="Search exercises"><button id="filter" aria-label="Filter by muscle or exercise"><i data-i="filter"></i></button></div>
 <label class="equipment">Equipment<select id="equipment"></select></label><small id="resultCount" aria-live="polite"></small><h3 class="group-title">Primary muscles</h3><div id="list"></div></section>
