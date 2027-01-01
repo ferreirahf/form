@@ -149,6 +149,15 @@ body:has(#runner[open]){overflow:hidden}
 .runName{flex:1;min-width:0;overflow-wrap:anywhere}
 .runItem small{display:block;margin-top:4px;line-height:1.35}
 .runItem .pic{width:46px;height:46px}
+.runOpen{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:46px;height:auto;margin:0;padding:0;border:0;border-radius:10px;background:none;color:inherit;font-size:inherit;font-weight:inherit;text-align:left}
+.runPic{position:relative;flex:none;display:flex}
+.playMark{position:absolute;right:-5px;bottom:-4px;width:17px;height:17px;border:2px solid white;border-radius:50%;box-sizing:content-box}
+.playMark circle{fill:#326619}.playMark path{fill:white}
+.runItem[aria-current] .playMark{border-color:#e5facd}
+.runTick{display:flex;align-items:center;gap:10px;min-height:46px;margin:0}
+.motion{display:block;width:100%;height:auto;margin:4px 0 8px;padding:8px;border:0;border-radius:16px;background:#eff2f6}
+.motion svg,.motion .pic{display:block;width:100%;height:auto;max-height:52vh;background:none}
+div.motion .pic{max-width:260px;margin:auto}
 .runDose{text-align:right;font-weight:650}
 .runItem input{flex:none;width:23px;height:23px;padding:0;margin:0;accent-color:#326619}
 .runItem:has(:checked){opacity:.6}

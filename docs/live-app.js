@@ -1241,13 +1241,40 @@ function runTime(seconds){
  return (seconds>=3600?pad(Math.floor(seconds/3600))+':':'')+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60)
 }
 function runExercise(d){
- return pic(d)+'<span class="runName"><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></span>'
+ const play=motion.has(d)?'<svg class="playMark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path d="M6 4.5L11.5 8L6 11.5Z"/></svg>':''
+ return '<button type="button" class="runOpen" data-show="'+d.id+'" aria-haspopup="dialog"><span class="runPic">'+pic(d)+play+'</span><span class="runName"><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></span></button>'
 }
+// Shows the movement above the running workout. The circuit timer and sounds carry on.
+function showMotion(d){
+ if(!motion.has(d))return modal(d.name,'<div class="motion">'+pic(d)+'</div>')
+ modal(d.name,'<button type="button" class="motion" id="motionPlay"><svg viewBox="0 0 120 114" role="img" aria-label="Animation of '+d.name+'"></svg></button><small id="motionHint"></small>')
+ const button=$('#motionPlay'),art=button.querySelector('svg')
+ let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,time=0,last=null
+ const paint=()=>art.innerHTML=motion.draw(d,motion.at(d,time))
+ const tick=now=>{
+  if(!playing||!dialog.open||!button.isConnected)return
+  if(last!==null)time+=Math.min(60,now-last)
+  last=now
+  paint()
+  requestAnimationFrame(tick)
+ }
+ const update=()=>{
+  $('#motionHint').textContent=playing?'Tap the picture to pause.':'Tap the picture to play.'
+  last=null
+  if(playing)requestAnimationFrame(tick)
+ }
+ button.onclick=()=>{playing=!playing;update()}
+ paint();update()
+}
+$('#runList').addEventListener('click',e=>{
+ const open=e.target.closest('[data-show]')
+ if(open)showMotion(db[open.dataset.show])
+})
 function standardList(items){
  return items.map(({id,sets,reps})=>{
   const d=db[id]
   const unit=d.timed?'min':d.seconds?'sec':'reps'
-  return `<label class="runItem">${runExercise(d)}<span class="runDose">${sets} × ${reps}<small>${unit}${d.k===2?' / side':''}</small></span><input type="checkbox" aria-label="Complete ${d.name}"></label>`
+  return `<div class="runItem">${runExercise(d)}<label class="runTick"><span class="runDose">${sets} × ${reps}<small>${unit}${d.k===2?' / side':''}</small></span><input type="checkbox" aria-label="Complete ${d.name}"></label></div>`
  }).join('')
 }
 function roundList(steps){
