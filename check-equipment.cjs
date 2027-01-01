@@ -47,6 +47,10 @@ assert(a.json('collections.home').some(d=>d.name==='Push-up'))
 assert(!a.json('collections.home').some(d=>d.tags.length===1&&d.tags[0]==='Bodyweight'))
 a.choose('Lat pulldown machine')
 assert.deepEqual(a.json('collections.home.map(d=>d.name)'),['Lat pulldown'])
+// BOSU is one option and covers both positions, which keep their own labels.
+assert(!boxes.some(box=>box.label==='Inverted BOSU'))
+a.choose('BOSU')
+for(const eq of ['BOSU','Inverted BOSU'])assert(a.json('collections.home').some(d=>d.name==='Push-up'&&d.eq===eq))
 // A removed tag cannot remain as the active equipment filter.
 a.choose('Dumbbells','Bench')
 a.run("equipment=picker.value='Bench'")
@@ -72,14 +76,20 @@ assert(full.node('#gearError').textContent.includes('Could not save'))
 const defaults=a.json("db.filter(d=>d.curated).map(d=>d.id)").filter(id=>id!==6)
 const old=JSON.parse(backup)
 old.catalogue.exercises=JSON.parse(JSON.stringify(old.catalogue.exercises).replaceAll('"curated":','"favourite":'))
-old.catalogue.inventory=['Barbell','Bench','Plates']
+old.catalogue.inventory=['Barbell','Bench','Inverted BOSU','Plates']
+for(const d of old.catalogue.exercises)if(d.support==='Inverted BOSU')d.tags[0]='Inverted BOSU'
 delete old.workouts.equipment
 old.workouts.starChanges={6:false}
 const c=boot()
 assert.equal(c.run('restoreBackup(readBackup('+JSON.stringify(old)+'))'),true)
 assert.equal(c.run('state.restoredCatalogue'),undefined)
-assert.deepEqual(c.json('state.equipment'),['Barbell','Bench','Plates'])
+assert.deepEqual(c.json('state.equipment'),['Barbell','Bench','BOSU','Plates'])
 assert.deepEqual(c.json('collections.favourites.map(d=>d.id)').sort((x,y)=>x-y),defaults)
+// A customised older catalogue keeps its BOSU exercises after a relaunch.
+old.catalogue.exercises[6].name='Custom curl'
+const custom=boot({form1:JSON.stringify({...old.workouts,restoredCatalogue:old.catalogue})})
+assert.equal(custom.run('db[6].name'),'Custom curl')
+assert(custom.json('collections.home').some(d=>d.eq==='Inverted BOSU'))
 const updated=boot({form1:JSON.stringify(old.workouts)})
 assert.deepEqual(updated.json('collections.favourites.map(d=>d.id)').sort((x,y)=>x-y),defaults)
 assert.equal(updated.json('collections.home').length,605)

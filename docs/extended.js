@@ -897,7 +897,8 @@ catalogue.push(...bosuCurated)
 const familyNames={bosuSquat:'Squat',frontLunge:'Forward lunge',backLunge:'Reverse lunge',domePlank:'Plank',flatPlank:'Plank',domePush:'Push-up',flatPush:'Push-up'}
 for(const d of bosuCurated){
  const platform=['bosuSquat','flatPush','flatPlank'].includes(d.pose)?'Inverted BOSU':'BOSU'
- d.tags[0]=platform
+ // Both positions use the same equipment. The label keeps the position.
+ d.tags[0]='BOSU'
  d.support=platform
  if(familyNames[d.pose]){
   d.name=familyNames[d.pose]

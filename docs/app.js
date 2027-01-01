@@ -89,9 +89,15 @@ function keepEarlierStars(changes){
  const stars=Object.fromEntries(db.filter(d=>d.curated).map(d=>[d.id,true]))
  return Object.fromEntries(Object.entries({...stars,...changes}).filter(([,on])=>on))
 }
+// Earlier releases listed Inverted BOSU as separate equipment.
+const mergeBosu=tags=>[...new Set(tags.map(tag=>tag==='Inverted BOSU'?'BOSU':tag))]
+function mergeCatalogueBosu(c){
+ c.inventory=mergeBosu(c.inventory)
+ for(const d of c.exercises)d.tags=mergeBosu(d.tags)
+}
 function readChoices(data){
  if(Array.isArray(data.equipment)){
-  data.equipment=data.equipment.filter(tag=>typeof tag==='string')
+  data.equipment=mergeBosu(data.equipment.filter(tag=>typeof tag==='string'))
   return
  }
  if(data.restoredCatalogue)data.equipment=[...data.restoredCatalogue.inventory]
@@ -149,6 +155,7 @@ function readBackup(raw){
  checkBackup(full||(!('format' in raw)&&!('catalogue' in raw)&&!('restoredCatalogue' in raw)))
  if(full){
   verifyCatalogue(raw.catalogue)
+  mergeCatalogueBosu(raw.catalogue)
   checkBackup(raw.count===raw.catalogue.exercises.length&&Number.isSafeInteger(raw.created)&&raw.created>0&&raw.created<8640000000000000)
  }
  const data=full?raw.workouts:raw, records=full?raw.catalogue.exercises:db
@@ -184,7 +191,7 @@ function readBackup(raw){
  }
  const gear=full?data.equipment??raw.catalogue.inventory:state.equipment
  checkBackup(Array.isArray(gear)&&gear.length<500&&gear.every(tag=>typeof tag==='string'&&tag.length>0&&tag.length<500))
- next.equipment=[...new Set(gear)]
+ next.equipment=mergeBosu(gear)
  if(full){
   next.lastBackup=Math.min(raw.created,Date.now())
   if(state.restoredCatalogue||!sameCatalogue(raw.catalogue,snapshot()))next.restoredCatalogue=raw.catalogue
@@ -224,6 +231,7 @@ try{
  const stored=JSON.parse(localStorage.form1||'null')
  if(stored?.restoredCatalogue){
   verifyCatalogue(stored.restoredCatalogue)
+  mergeCatalogueBosu(stored.restoredCatalogue)
   useCatalogue(stored.restoredCatalogue)
  }
  state=applyDefaults(stored||state)
