@@ -134,6 +134,7 @@ $('#runAnimation').onchange({target:{checked:true}})
 // Leaving unsaved asks first. Finish workout saves once and closes.
 $('#runClose').onclick();assert(session)
 $('#finishRun').onclick();assert(!session);assert.equal(state.history.length,1)
+assert.deepEqual(state.history[0].run,{circuit:true,rounds:2,total:90,items:state.items.map(t=>({id:t.id,seconds:t.workSeconds}))})
 $('#finishRun').onclick();assert.equal(state.history.length,1)
 console.log('Standard list, circuit start, pause, resume, timer catch-up, rest, rounds, completion, restart and close passed')
 `)

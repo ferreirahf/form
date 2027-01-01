@@ -190,7 +190,7 @@ function readBackup(raw){
  }
  const next={...circuitDefaults,...readTiming(data,true),sets:data.sets,reps:!data.repDefaultVersion&&data.reps===12?10:data.reps,repDefaultVersion:1,
   saved,items:plan(data),technique,view:Object.hasOwn(collections,data.view)?data.view:'favourites'}
- next.history=historyEntries(data.history===undefined?state.history:data.history)
+ next.history=historyEntries(data.history===undefined?state.history:data.history,records)
  if(Number.isInteger(data.currentPlan)&&saved[data.currentPlan])next.currentPlan=data.currentPlan
  const changes=full?data.starChanges:state.starChanges
  if(changes!==undefined){
@@ -691,11 +691,32 @@ function historyName(){
  const names=state.items.map(t=>db[t.id].name)
  return names.slice(0,2).join(' + ')+(names.length>2?' + '+(names.length-2)+' more':'')
 }
-function historyEntries(entries){
+// What was done travels with the entry, since plans change later. Entries from
+// before v56 have no details, and unreadable details never block the history.
+function historyRun(run,records){
+ const whole=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max
+ if(!run||!Array.isArray(run.items)||!run.items.length||run.items.length>records.length)return
+ if(run.circuit&&!(whole(run.rounds,1000)&&run.rounds&&whole(run.total,1e7)))return
+ const items=[]
+ for(const t of run.items){
+  if(!t||!records[t.id]||!(run.circuit?whole(t.seconds,1e5):whole(t.sets,1000)&&whole(t.reps,1e5)))return
+  items.push({id:t.id,...(run.circuit?{seconds:t.seconds}:{sets:t.sets,reps:t.reps}),...(t.skipped===true?{skipped:true}:{})})
+ }
+ return run.circuit?{circuit:true,rounds:run.rounds,total:run.total,items}:{items}
+}
+function currentRun(){
+ if(state.circuit)return {circuit:true,rounds:state.rounds,total:Math.round(session.total/1000),items:state.items.map(t=>({id:t.id,seconds:t.workSeconds??state.workSeconds}))}
+ // Once anything is ticked, the rest counts as skipped. With no ticks, everything was done.
+ const ticks=Array.from(all('#runList input'),box=>box.checked)
+ const some=ticks.includes(true)
+ return {items:state.items.map(({id,sets,reps},i)=>({id,sets,reps,...(some&&!ticks[i]?{skipped:true}:{})}))}
+}
+function historyEntries(entries,records=db){
  checkBackup(Array.isArray(entries))
- return entries.map(({name,completed})=>{
+ return entries.map(({name,completed,run})=>{
   checkBackup(typeof name==='string'&&name.trim()&&Number.isSafeInteger(completed)&&completed>0&&completed<8640000000000000)
-  return {name,completed}
+  const details=historyRun(run,records)
+  return details?{name,completed,run:details}:{name,completed}
  }).sort((a,b)=>b.completed-a.completed)
 }
 function showPlanHistory(history){
@@ -709,7 +730,7 @@ function renderHistory(){
  $('#clearHistory').disabled=!state.history.length
  $('#historyList').innerHTML=state.history.map(({name,completed},i)=>{
   const date=new Date(completed)
-  return `<li><div><strong>${escapeCue(name)}</strong><time datetime="${date.toISOString()}">${backupDate(completed)}</time></div><button type="button" data-remove-run="${i}">Delete</button></li>`
+  return `<li><button type="button" class="historyOpen" data-open-run="${i}" aria-haspopup="dialog"><strong>${escapeCue(name)}</strong><time datetime="${date.toISOString()}">${backupDate(completed)}</time></button><button type="button" data-remove-run="${i}">Delete</button></li>`
  }).join('')||'<li>Completed workouts will appear here. Tap Finish workout at the end of a workout to add it.</li>'
 }
 function updateHistory(entries){
@@ -724,8 +745,28 @@ function updateHistory(entries){
  return true
 }
 function recordRun(){
- const entry={name:historyName(),completed:Date.now()}
+ const entry={name:historyName(),completed:Date.now(),run:currentRun()}
  return updateHistory([entry,...state.history].sort((a,b)=>b.completed-a.completed))
+}
+function showHistoryRun(entry){
+ const date='<p>'+backupDate(entry.completed)+'</p>'
+ const run=entry.run
+ if(!run)return modal(entry.name,date+'<p>Form didn’t keep the exercises for this workout. Workouts you finish from now on include them.</p>')
+ const done=run.items.filter(t=>!t.skipped).map(t=>db[t.id])
+ const primary=new Set(done.flatMap(d=>d.p)),secondary=new Set(done.flatMap(d=>d.s))
+ const count=done.length+(done.length===1?' exercise':' exercises')
+ const sets=run.circuit?0:run.items.reduce((sum,t)=>sum+(t.skipped?0:t.sets),0)
+ const summary=run.circuit?'Circuit · '+run.rounds+(run.rounds===1?' round':' rounds')+' · '+runTime(run.total)+' total':count+' · '+sets+(sets===1?' set':' sets')
+ modal(entry.name,date+'<p><strong>'+summary+'</strong></p><div class="historyMap">'+anatomy(false,primary,secondary)+anatomy(true,primary,secondary)+'</div><p class="historyKey"><span>Primary</span><span>Secondary</span></p><ul class="historyItems">'+run.items.map(t=>{
+  const d=db[t.id],unit=d.timed?'min':d.seconds?'sec':'reps'
+  const dose=run.circuit?t.seconds+' s<small>per round</small>':t.sets+' × '+t.reps+'<small>'+unit+(d.k===2?' / side':'')+'</small>'
+  return '<li'+(t.skipped?' class="skipped"':'')+'>'+picButton(d)+'<div><strong>'+d.name+'</strong><small>'+equipmentText(d)+'</small></div><span class="runDose">'+(t.skipped?'<small>Not ticked</small>':dose)+'</span></li>'
+ }).join('')+'</ul>')
+ dialog.scrollTop=0
+ $('#content .historyItems').onclick=e=>{
+  // The movement takes over this dialog, so closing it returns to the workout.
+  if(openMotion(e))dialog.addEventListener('close',()=>showHistoryRun(entry),{once:true})
+ }
 }
 $('#currentTab').onclick=()=>showPlanHistory(false)
 $('#historyTab').onclick=()=>showPlanHistory(true)
@@ -733,6 +774,8 @@ $('#clearHistory').onclick=()=>{
  if(state.history.length)confirmAction('Clear all workout history?', 'Clear all history',()=>updateHistory([]))
 }
 $('#historyList').onclick=e=>{
+ const open=e.target.closest('[data-open-run]')
+ if(open?.dataset.openRun!==undefined)return showHistoryRun(state.history[Number(open.dataset.openRun)])
  const button=e.target.closest('[data-remove-run]')
  if(!button)return
  const entry=state.history[Number(button.dataset.removeRun)]

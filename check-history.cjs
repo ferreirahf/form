@@ -28,6 +28,18 @@ assert(!$('#historyPanel').hidden)
 const list=$('#historyList').innerHTML
 assert(list.indexOf('Monday')<list.indexOf('Arms &lt;A&gt;'))
 assert(list.includes(new Date(clock).toISOString()))
+// Entries keep what was done, and older or damaged ones still open by name.
+assert.deepEqual(state.history[0].run,{items:[{id:6,sets:3,reps:10}]})
+const open=i=>$('#historyList').onclick({target:{closest:()=>({dataset:{openRun:String(i)}})}})
+open(0)
+assert($('#title').textContent==='Monday'&&$('#content').innerHTML.includes('3 × 10')&&$('#content').innerHTML.includes(db[6].name)&&$('#content').innerHTML.split('<svg viewBox="-76').length===3)
+const at={name:'Old',completed:clock}
+assert.deepEqual(historyEntries([at]),[at])
+for(const run of [{items:[{id:999999,sets:1,reps:1}]},{items:[{id:6,sets:'<b>',reps:1}]},{circuit:true,rounds:0,total:5,items:[{id:6,seconds:5}]},{items:[]},'x'])assert.deepEqual(historyEntries([{...at,run}]),[at])
+showHistoryRun(at);assert($('#content').innerHTML.includes('didn’t keep the exercises'))
+const circuitRun={circuit:true,rounds:3,total:330,items:[{id:6,seconds:40},{id:25,seconds:30,skipped:true}]}
+assert.deepEqual(historyEntries([{...at,run:circuitRun}]),[{...at,run:circuitRun}])
+showHistoryRun({...at,run:circuitRun});assert($('#content').innerHTML.includes('3 rounds · 05:30 total')&&$('#content').innerHTML.includes('40 s')&&$('#content').innerHTML.includes('Not ticked'))
 const backup=JSON.parse(JSON.stringify(fullBackup()))
 const plans=JSON.stringify(state.saved)
 $('#historyList').onclick({target:{closest:()=>({dataset:{removeRun:'1'}})}})
@@ -41,6 +53,7 @@ assert.equal(JSON.parse(localStorage.form1).history.length,0)
 assert.equal(JSON.stringify(state.saved),plans)
 restoreBackup(readBackup(backup))
 assert.equal(state.history.length,2)
+assert.deepEqual(state.history[1].run,{items:[{id:6,sets:3,reps:10}]})
 assert.equal(state.currentPlan,0)
 delete backup.workouts.history
 assert.equal(readBackup(backup).history.length,2)
