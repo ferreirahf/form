@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert'),read=x=>fs.readFileSync('docs/'+x,'utf8')
-const controls=['favourites','home','all'].map(view=>({dataset:{view},setAttribute(k,v){this[k]=v}}))
+const controls=['favourites','home','map','all'].map(view=>({dataset:{view},setAttribute(k,v){this[k]=v}}))
 const nodes={},document={addEventListener(){},querySelector:s=>nodes[s]??={value:'',style:{},focus(){},addEventListener(){},setAttribute(){},classList:{toggle(){}}},querySelectorAll:s=>s==='.collections button'?controls:s==='section'?[document.querySelector('section')]:[]},window={scrollTo(){}},localStorage={}
 $('dialog').showModal=$('dialog').close=()=>{}
 function $(s){return document.querySelector(s)}
@@ -15,7 +15,7 @@ const before=JSON.stringify(state.items)
 function tap(ids){
  $('#list').onclick({target:{closest:s=>s==='[data-star]'?{dataset:{star:ids.join(',')}}:null},stopPropagation(){}})
 }
-views[2].onclick()
+views[3].onclick()
 tap(bench)
 tap(collections.all.filter(d=>d.name==='Biceps curl').map(d=>d.id))
 const defaults=collections.favourites.map(d=>d.id)
@@ -43,7 +43,7 @@ assert(restoreBackup(readBackup(backup)))
 assert(starButton(curls).includes('aria-pressed="mixed"'))
 tap([6])
 assert.deepEqual(collections.favourites.map(d=>d.id),defaults)
-views[2].onclick()
+views[3].onclick()
 $('#query').value='Biceps curl';resetList()
 assert($('#list').innerHTML.includes('data-star="6"'))
 assert($('#list').innerHTML.includes('data-star="'+ids.join(',')+'"'))

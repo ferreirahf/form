@@ -104,6 +104,22 @@ return [
 function anatomy(rear,p,s){
 let half=musclePaths(rear).map(([i,d])=>`<path d="${d}Z" fill="${p.has(muscles[i])?'var(--primary)':s.has(muscles[i])?'var(--secondary)':i<0?'#c3cdd7':'#d8dfe6'}"/>`).join('')
 return `<div><svg viewBox="-76 0 152 288" stroke="#ffffff" stroke-width="1.25" stroke-linejoin="round">${half}<g transform="scale(-1 1)">${half}</g></svg>${rear?'Back':'Front'}</div>`}
+// The body as a control. Tracked muscles use the map's own shapes. Neck, adductors
+// and abductors aren't in the 13 tracked groups, so they get regions only here.
+function musclePicker(rear,chosen,available){
+ const innerThigh='M6 151Q9 166 17 182L13 193Q5 189 6 151'
+ const shapes=musclePaths(rear).map(([i,d],index)=>[d===innerThigh?'Adductors':muscles[i],d])
+ if(!rear)shapes.push(['Upper-back','M9 40L28 48L1 52.5L8 45'],['Neck','M0 37L9 31L10 40.5L0 51'])
+ if(rear)shapes.push(['Neck','M0 30L9 30L10 41L0 47'],['Abductors','M13 120Q24 113 28 127Q34 139 32 149Q26 131 13 120'])
+ const parts=new Map()
+ let base=''
+ for(const [key,d] of shapes){
+  if(available.includes(key))parts.set(key,(parts.get(key)||'')+`<path d="${d}Z"/>`)
+  else base+=`<path d="${d}Z"/>`
+ }
+ const both=half=>half+'<g transform="scale(-1 1)">'+half+'</g>'
+ return `<div><svg viewBox="-73 0 146 288">${both(base)}${[...parts].map(([key,half])=>`<g class="part" role="button" tabindex="0" data-part="${key}" aria-pressed="${chosen.includes(key)}" aria-label="${key.replaceAll('-',' ')}">${both(half)}</g>`).join('')}</svg>${rear?'Back':'Front'}</div>`
+}
 // Looping exercise animations for the run screen. Each movement is a list of poses.
 // Joints between poses are solved so limbs keep their length. Exercises without a
 // movement here fall back to their still picture.

@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert'),read=x=>fs.readFileSync('docs/'+x,'utf8')
-const controls=['favourites','home','all'].map(view=>({dataset:{view},setAttribute(k,v){this[k]=v}}))
+const controls=['favourites','home','map','all'].map(view=>({dataset:{view},setAttribute(k,v){this[k]=v}}))
 const nodes={},document={addEventListener(){},querySelector:s=>nodes[s]??={value:'',style:{},dataset:{},focus(){},addEventListener(){},setAttribute(){},classList:{toggle(){}}},querySelectorAll:s=>s==='.collections button'?controls:s==='section'?[document.querySelector('section')]:[]},window={scrollTo(){}},localStorage={}
 $('dialog').showModal=$('dialog').close=()=>{}
 function $(s){return document.querySelector(s)}

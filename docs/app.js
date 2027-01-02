@@ -157,7 +157,7 @@ function useCatalogue(c){
   for(const value of source)target.push(value)
  }
  const active=db.filter(d=>!d.retired)
- collections.all=active.sort(byName)
+ collections.all=collections.map=active.sort(byName)
  catalogue.splice(0,catalogue.length,...c.suggestions.map(id=>db[id]))
 }
 function fullBackup(now=Date.now()){
@@ -230,10 +230,12 @@ function restoreBackup(next){
  view=next.view
  equipment='All'
  muscle=exactExercise=$('#query').value=''
+ mapMuscles=[]
  expanded.clear()
  $('#sets').value=state.sets
  $('#reps').value=state.reps
  configureView()
+ foldTools()
  render()
  showPlanHistory(false)
  notice('Backup restored')
@@ -325,7 +327,9 @@ function resetList(){
 }
 const hasMuscle=(d,key)=>!key||d.p.includes(key)||d.s.includes(key)
 const hasGear=(d,tag)=>tag==='All'||d.tags.includes(tag)
-const inView=()=>collections[view]
+// Muscles picked on the body, newest first. Only primary muscles count.
+let mapMuscles=[]
+const inView=()=>view==='map'&&mapMuscles.length?collections.map.filter(d=>d.p.some(key=>mapMuscles.includes(key))):collections[view]
 let exactExercise=''
 const normalize=x=>x.toLowerCase().replace(/[- ]+/g,' ').trim()
 function viewMatches(tag,key='',query=''){
@@ -335,12 +339,16 @@ function viewMatches(tag,key='',query=''){
 }
 const availableExercises=(tag,key,query='')=>alphabetical(viewMatches(tag,key,query).map(d=>d.name))
 const availableMuscles=(tag,query='')=>alphabetical(viewMatches(tag,'',query).flatMap(d=>[...d.p,...d.s]))
-const viewTitles={favourites:'Favourites',home:'My Equipment',all:'All Exercises'}
+const viewTitles={favourites:'Favourites',home:'My Equipment',map:'Muscle Map',all:'All Exercises'}
 function configureView(){
  for(const button of views)button.setAttribute('aria-pressed',String(button.dataset.view===view))
  $('#myGear').hidden=view!=='home'
  $('#myGear').textContent=state.equipment.length?'Edit my equipment · '+state.equipment.length+' selected':'Choose my equipment'
- const tags=alphabetical(inView().flatMap(d=>d.tags))
+ $('#musclePicker').hidden=view!=='map'
+ $('#libraryTools').className=view==='map'?'folds':''
+ if(view!=='map')$('#libraryTools').open=true
+ // Every tag stays listed in Muscle Map, so picking a muscle never resets the choice.
+ const tags=alphabetical(collections[view].flatMap(d=>d.tags))
  if(!tags.includes(equipment))equipment='All'
  picker.innerHTML=['All',...tags].map(name=>`<option>${name}</option>`).join('')
  picker.value=equipment
@@ -354,9 +362,14 @@ function reconcileFilters(){
   $('#query').value=''
  }
 }
+// Keep exercises right below the body, but never hide a filter that is in use.
+function foldTools(){
+ $('#libraryTools').open=view!=='map'||equipment!=='All'||!!muscle||!!$('#query').value
+}
 for(const button of views)button.onclick=()=>{
  view=state.view=button.dataset.view
  configureView()
+ foldTools()
  persist()
  resetList()
 }
@@ -385,6 +398,7 @@ function chooseEquipment(){
 }
 $('#myGear').onclick=chooseEquipment
 configureView()
+foldTools()
 picker.onchange=()=>{equipment=picker.value;reconcileFilters();resetList()}
 const names=a=>a.join(', ').replaceAll('-',' ')||'None'
 const selected=id=>state.items.some(t=>t.id===id)
@@ -486,18 +500,64 @@ function groupRows(key,families,opened){
   return `<div class="starFamily"><details data-family="${family}" ${opened.has(family)?'open':''}><summary class="row">${picButton(first)}<div>${name}<small>${subtitle}</small></div><span class="expand" aria-hidden="true"></span></summary>${variants.map(d=>row(d,null,true)).join('')}</details>${starButton(variants)}</div>`
  }).join('')
 }
+function drawPicker(){
+ const available=new Set(collections.map.flatMap(d=>d.p))
+ const keys=muscleNames.filter(key=>available.has(key))
+ mapMuscles=mapMuscles.filter(key=>available.has(key))
+ $('#muscleMap').innerHTML=musclePicker(false,mapMuscles,keys)+musclePicker(true,mapMuscles,keys)
+ $('#mapChips').innerHTML=mapMuscles.map(key=>`<button type="button" data-part="${key}" aria-label="Remove ${names([key])}">${names([key])}${icon('x')}</button>`).join('')+(mapMuscles.length>1?'<button type="button" id="clearMap">Clear all</button>':'')
+}
+function togglePart(key){
+ mapMuscles=mapMuscles.includes(key)?mapMuscles.filter(x=>x!==key):[key,...mapMuscles]
+ resetList()
+}
+// A tap just outside a muscle picks the closest one, since some are narrow.
+function partAt(e){
+ const direct=e.target.closest('[data-part]')
+ if(direct||!e.target.closest('svg'))return direct
+ for(const r of [5,10,15])for(let i=0;i<12;i++){
+  const near=document.elementFromPoint(e.clientX+r*Math.cos(i*Math.PI/6),e.clientY+r*Math.sin(i*Math.PI/6))?.closest('#muscleMap [data-part]')
+  if(near)return near
+ }
+}
+$('#muscleMap').onclick=e=>{
+ const part=partAt(e)
+ if(!part)return
+ const side=all('#muscleMap svg').indexOf(part.closest('svg')),key=part.dataset.part
+ togglePart(key)
+ all('#muscleMap svg')[side].querySelector('[data-part="'+key+'"]').focus({preventScroll:true})
+}
+$('#muscleMap').onkeydown=e=>{
+ if(!['Enter',' '].includes(e.key)||!e.target.dataset.part)return
+ e.preventDefault()
+ e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))
+}
+$('#mapChips').onclick=e=>{
+ const chip=e.target.closest('button')
+ if(!chip)return
+ if(chip.id==='clearMap'){mapMuscles=[];resetList()}
+ else togglePart(chip.dataset.part)
+}
 function library(){
+ const onMap=view==='map'
+ if(onMap)drawPicker()
  reconcileFilters()
  const q=normalize($('#query').value)
  const matches=viewMatches(equipment,muscle,exactExercise?'':q).filter(d=>!exactExercise||d.name===exactExercise)
  const unique=new Set(matches.map(d=>d.name)).size
- const groups=groupExercises(matches)
+ let groups=groupExercises(matches)
+ if(onMap&&mapMuscles.length)groups=mapMuscles.flatMap(key=>groups.filter(g=>g.key===key))
+ // Until a muscle is picked, only a search or filter lists anything.
+ const waiting=onMap&&!mapMuscles.length&&!q&&!muscle&&!exactExercise
+ if(waiting)groups=[]
+ $('#resultCount').hidden=waiting
+ $('#groupTitle').hidden=waiting
  const opened=new Set(all('#list details[open]').map(el=>el.dataset.family))
- const filterKey=JSON.stringify([view,equipment,muscle,q,exactExercise])
+ const filterKey=JSON.stringify([view,equipment,muscle,q,exactExercise,onMap&&mapMuscles])
  if(filterKey!==lastFilter){
   lastFilter=filterKey
   expanded.clear()
-  if(unique<=12)groups.forEach(g=>expanded.add(g.key))
+  if(unique<=12||onMap&&mapMuscles.length)groups.forEach(g=>expanded.add(g.key))
   else if(muscle&&groups.some(g=>g.key===muscle))expanded.add(muscle)
   else if(groups.length===1)expanded.add(groups[0].key)
  }
@@ -506,7 +566,7 @@ function library(){
   const active=expanded.has(key)
   const count=families.filter(([,items])=>items.some(d=>selected(d.id))).length
   return `<div class="muscle-block"><button class="muscle-heading" data-muscle="${key}" aria-expanded="${active}" aria-controls="group-${key}"><span>${names([key])}</span><small>${count?count+' selected · ':''}${families.length}</small><span class="expand" aria-hidden="true"></span></button><div id="group-${key}" ${active?'':'hidden'}>${active?groupRows(key,families,opened):''}</div></div>`
- }).join('')||(view==='favourites'&&!collections.favourites.length?'<p>No favourites yet. Open My Equipment or All Exercises and tap a star to add one.</p>':view==='home'&&!state.equipment.length?'<p>No equipment selected yet. Tap Choose my equipment to see the exercises you can do.</p>':'<p>No matches. Try another exercise or clear your filters.</p>')
+ }).join('')||(waiting?'<p>Select a muscle to see its exercises.</p>':view==='favourites'&&!collections.favourites.length?'<p>No favourites yet. Open My Equipment or All Exercises and tap a star to add one.</p>':view==='home'&&!state.equipment.length?'<p>No equipment selected yet. Tap Choose my equipment to see the exercises you can do.</p>':'<p>No matches. Try another exercise or clear your filters.</p>')
  $('#filter').style.color=muscle||exactExercise?'var(--g)':''
  $('#query').placeholder=muscle?'Search · '+names([muscle]):'Search exercises'
 }
@@ -966,9 +1026,9 @@ if(typeof window.addEventListener==='function'){
  window.addEventListener('pageshow',updateReminder)
  window.setInterval(updateReminder,60000)
 }
-$('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>The suggested order starts with jumps and explosive lifts, then exercises that use several joints, single-joint exercises, core, cardio and stretches. It avoids working the same muscles back to back where possible. Circuits mix strength and core exercises to alternate muscles more. If one exercise matters most to you, do it early.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
+$('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Muscle Map lists exercises by the muscles you tap on the body, using primary muscles only. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>The suggested order starts with jumps and explosive lifts, then exercises that use several joints, single-joint exercises, core, cardio and stretches. It avoids working the same muscles back to back where possible. Circuits mix strength and core exercises to alternate muscles more. If one exercise matters most to you, do it early.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
 // Look for a new worker without refreshing a live workout or discarding edits.
-const runningVersion=59
+const runningVersion=60
 let readyVersion=0,updatePending=false,lastUpdateCheck=0
 async function detectInstalledUpdate(){
  try{
