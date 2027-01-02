@@ -852,7 +852,7 @@ function showSavedWorkout(index){
 }
 $('#saved').setAttribute('aria-label','My workouts')
 $('#saved').onclick=()=>{
-modal('My workouts',(state.saved.map((w,i)=>`<div class="saved-row"><button type="button" class="open"></button><button type="button" class="preview" aria-haspopup="dialog">${icon('eye')}</button><button type="button" class="rename">Rename</button><button type="button" class="delete" aria-label="Delete workout">${icon('x')}</button></div>`).join('')||'<p>No saved workouts yet.</p>'))
+modal('My workouts',(state.saved.map((w,i)=>`<div class="saved-row"><button type="button" class="open"></button><button type="button" class="preview" aria-haspopup="dialog">${icon('eye')}</button><button type="button" class="rename">${icon('pencil')}</button><button type="button" class="delete">${icon('trash')}</button></div>`).join('')||'<p>No saved workouts yet.</p>'))
 dialog.scrollTop=0
 all('.open').forEach((b,i)=>{b.textContent=state.saved[i].name+(state.saved[i].circuit?' · Circuit':'');b.style.overflow='hidden';b.onclick=()=>{let load=()=>{const saved=state.saved[i];state.currentPlan=i;showPlanHistory(false);state.circuit=!!saved.circuit;for(const key of circuitKeys)state[key]=saved[key]??circuitDefaults[key];state.items=structuredClone(saved.items);render();dialog.close();page(2)};if(state.items.length)confirmAction('Replace current workout?', 'Load saved workout',load);else load()}})
 all('.preview').forEach((button,i)=>{
@@ -881,6 +881,7 @@ all('.rename').forEach((button,i)=>{
   field.select()
  }
 })
+all('.delete').forEach((b,i)=>b.setAttribute('aria-label','Delete '+state.saved[i].name))
 all('.delete').forEach((b,i)=>b.onclick=()=>confirmAction('Delete saved workout?','Delete',()=>{state.saved.splice(i,1);if(state.currentPlan===i)delete state.currentPlan;else if(state.currentPlan>i)state.currentPlan--;persist();$('#saved').click()}))
 }
 function updateReminder(){

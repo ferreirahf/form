@@ -45,12 +45,9 @@ nav button:not(.active){background:transparent;color:#445160}
 #resultCount{padding:3px 0 8px;line-height:1.4}
 #list .row div{overflow-wrap:anywhere}
 @media(max-width:410px){.collections button{font-size:12px}}
-.saved-row{display:grid;grid-template-columns:minmax(0,1fr) 44px auto 44px;align-items:center;gap:6px}
+.saved-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px 44px;align-items:center;gap:6px}
 #content .saved-row .open{height:auto;min-height:44px;justify-content:flex-start;text-align:left;overflow-wrap:anywhere;padding:10px}
-#content .saved-row .rename{padding:0 10px;color:var(--g)}
-#content .saved-row .preview,#content .saved-row .delete{padding:0}
-/* Narrow screens give the name its own line above the buttons. */
-@media(max-width:359px){.saved-row{grid-template-columns:44px 1fr 44px;margin-bottom:16px}.saved-row .open{grid-column:1/-1}}
+#content .saved-row .preview,#content .saved-row .rename,#content .saved-row .delete{padding:0}
 .savedTime{display:flex;align-items:center;gap:7px}
 #content #renameName{display:block;color:#17212c}
 .group-title{margin:8px 0 10px;font-size:16px}
