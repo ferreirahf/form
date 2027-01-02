@@ -968,7 +968,7 @@ if(typeof window.addEventListener==='function'){
 }
 $('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>The suggested order starts with jumps and explosive lifts, then exercises that use several joints, single-joint exercises, core, cardio and stretches. It avoids working the same muscles back to back where possible. Circuits mix strength and core exercises to alternate muscles more. If one exercise matters most to you, do it early.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
 // Look for a new worker without refreshing a live workout or discarding edits.
-const runningVersion=58
+const runningVersion=59
 let readyVersion=0,updatePending=false,lastUpdateCheck=0
 async function detectInstalledUpdate(){
  try{
@@ -1290,15 +1290,23 @@ async function workoutFile(items,plan,name){
 const imageView=$('#imageView')
 async function openWorkoutImage(button,items,plan,name){
  button.disabled=true
- let file
- try{file=await workoutFile(items,plan,name)}catch{}
+ let file,url
+ try{
+  file=await workoutFile(items,plan,name)
+  // The offline worker's security policy allows data images but not blob ones.
+  url=await new Promise((resolve,reject)=>{
+   const reader=new FileReader()
+   reader.onload=()=>resolve(reader.result)
+   reader.onerror=reject
+   reader.readAsDataURL(file)
+  })
+ }catch{}
  button.disabled=false
- if(!file)return notice('Could not create the image. Please try again.')
+ if(!url)return notice('Could not create the image. Please try again.')
  if(imageView.open||!button.isConnected)return
- const url=URL.createObjectURL(file)
  $('#workoutPng').src=url
  $('#workoutPng').onclick=()=>sendImage(file,url)
- imageView.onclose=()=>{$('#workoutPng').removeAttribute('src');URL.revokeObjectURL(url)}
+ imageView.onclose=()=>$('#workoutPng').removeAttribute('src')
  imageView.showModal()
  imageView.scrollTop=0
 }
