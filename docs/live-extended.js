@@ -946,6 +946,8 @@ const collections={
  home:[],
  all:db.filter(d=>!d.retired).sort(byName)
 }
+// Muscle Map covers the full catalogue, narrowed by the muscles picked on the body.
+collections.map=collections.all
 
 // Form cues and Free Exercise DB instructions (The Unlicense), keyed independently of workout order.
 const formCues = {

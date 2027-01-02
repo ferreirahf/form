@@ -1,6 +1,6 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict')
 function boot(localStorage={}){
- const nodes={},buttons=['favourites','home','all'].map(view=>({dataset:{view},setAttribute(){}}))
+ const nodes={},buttons=['favourites','home','map','all'].map(view=>({dataset:{view},setAttribute(){}}))
  const document={addEventListener(){},querySelector:s=>nodes[s]??={value:'',style:{},click(){return this.onclick()},append(){},focus(){},addEventListener(){},setAttribute(){},classList:{toggle(){}}},querySelectorAll:s=>s==='.collections button'?buttons:[]}
  const node=document.querySelector
  for(const name of ['dialog','#preferences'])Object.assign(node(name),{showModal(){this.open=true},close(){this.open=false}})

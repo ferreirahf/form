@@ -1,7 +1,7 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict')
 // Start a separate installation with its own storage.
 function boot(localStorage={}){
- const nodes={},buttons=['favourites','home','all'].map(view=>({dataset:{view},setAttribute(){}}))
+ const nodes={},buttons=['favourites','home','map','all'].map(view=>({dataset:{view},setAttribute(){}}))
  let boxes=[]
  const document={addEventListener(){},querySelector:s=>nodes[s]??={value:'',style:{},click(){return this.onclick()},append(){},focus(){},addEventListener(){},setAttribute(){},classList:{toggle(){}}},querySelectorAll:s=>{
   if(s==='.collections button')return buttons
