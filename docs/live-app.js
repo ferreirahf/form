@@ -849,22 +849,7 @@ function showSavedWorkout(index){
  $('#content .historyItems').onclick=e=>{
   if(openMotion(e))back=()=>showSavedWorkout(index)
  }
- const share=$('#shareSaved')
- share.onclick=async()=>{
-  share.disabled=true
-  let file
-  try{file=await workoutFile(plan.items,plan,saved.name)}catch{}
-  share.disabled=false
-  if(!dialog.open||!share.isConnected)return
-  if(!file)return notice('Could not create the image. Please try again.')
-  if(canShareFile(file)){
-   try{return await navigator.share({files:[file]})}
-   catch(error){if(['AbortError','InvalidStateError'].includes(error.name)||!share.isConnected)return}
-  }
-  // Without a share sheet, show the image with a download instead.
-  back=()=>showSavedWorkout(index)
-  showShareImage(file)
- }
+ $('#shareSaved').onclick=e=>openWorkoutImage(e.currentTarget,plan.items,plan,saved.name)
 }
 $('#saved').setAttribute('aria-label','My workouts')
 $('#saved').onclick=()=>{
@@ -1300,35 +1285,37 @@ async function workoutFile(items,plan,name){
  const label=name?.replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim()
  return new File([blob],label?'Form - '+label+'.png':'Form-workout.png',{type:'image/png'})
 }
-function canShareFile(file){
- try{return !!navigator.share&&navigator.canShare({files:[file]})}catch{return false}
+// Share opens the picture itself. Holding it gives the phone's own image menu, and
+// tapping it opens the share sheet, or saves the file where there isn't one.
+const imageView=$('#imageView')
+async function openWorkoutImage(button,items,plan,name){
+ button.disabled=true
+ let file
+ try{file=await workoutFile(items,plan,name)}catch{}
+ button.disabled=false
+ if(!file)return notice('Could not create the image. Please try again.')
+ if(imageView.open||!button.isConnected)return
+ const url=URL.createObjectURL(file)
+ $('#workoutPng').src=url
+ $('#workoutPng').onclick=()=>sendImage(file,url)
+ imageView.onclose=()=>{$('#workoutPng').removeAttribute('src');URL.revokeObjectURL(url)}
+ imageView.showModal()
+ imageView.scrollTop=0
 }
-function showShareImage(file){
- const url=URL.createObjectURL(file),shareable=canShareFile(file)
- modal('Share workout','<img id="sharePreview" alt="Workout muscle map and exercise list">'+
-  (shareable?'<button class="lime" type="button" id="sendWorkout">Share image</button>':'')+
-  '<a id="downloadWorkout">Download PNG</a><p role="status" id="shareError"></p>')
- dialog.scrollTop=0
- dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
- $('#sharePreview').src=url
- $('#downloadWorkout').href=url
- $('#downloadWorkout').download=file.name
- if(shareable)$('#sendWorkout').onclick=async()=>{
-  try{await navigator.share({files:[file]})}
-  catch(error){if(error.name!=='AbortError'&&$('#shareError'))$('#shareError').textContent='Could not share. Try Download PNG.'}
+async function sendImage(file,url){
+ let shareable=false
+ try{shareable=!!navigator.share&&navigator.canShare({files:[file]})}catch{}
+ if(shareable){
+  try{return await navigator.share({files:[file]})}
+  catch(error){if(['AbortError','InvalidStateError'].includes(error.name))return}
  }
+ const link=document.createElement('a')
+ link.href=url
+ link.download=file.name
+ link.click()
 }
-$('#shareWorkout').onclick=async()=>{
- if(!state.items.length)return
- modal('Share workout','<p id="preparing">Preparing image…</p>')
- dialog.scrollTop=0
- const pending=$('#preparing')
- try{
-  const file=await workoutFile(state.items)
-  if(dialog.open&&pending.isConnected)showShareImage(file)
- }catch{
-  if(pending.isConnected)pending.textContent='Could not create the image. Please try again.'
- }
+$('#shareWorkout').onclick=e=>{
+ if(state.items.length)openWorkoutImage(e.currentTarget,state.items)
 }
 
 // A run is a temporary view. Only the planner changes saved workout data.
