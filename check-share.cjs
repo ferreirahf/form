@@ -52,5 +52,8 @@ workoutImage([{id:6,sets:3,reps:10},{id:25,sets:3,reps:10}],{...circuitDefaults,
 assert(output.some(t=>t[0]==='45 s · 20 s')&&output.some(t=>String(t[0]).endsWith('4 rounds')))
 state.circuit=true
 assert.equal(JSON.stringify(state),before)
+// Under the offline worker's policy a blob image stays blank, so the app shows a data one.
+assert(read('../worker.js').includes("img-src 'self' data:;"))
+assert(openWorkoutImage.toString().includes('readAsDataURL')&&!openWorkoutImage.toString().includes('createObjectURL'))
 console.log('Standard and circuit workout export checks passed')
 `)
