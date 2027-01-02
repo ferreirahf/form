@@ -1,4 +1,4 @@
-const target=57
+const target=58
 const statusLine=document.querySelector('#progress')
 const launch=document.querySelector('#open')
 const retry=document.querySelector('#retry')

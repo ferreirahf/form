@@ -39,5 +39,18 @@ state.roundRest=60;output.length=0
 const taller=workoutImage([{id:6,sets:3,reps:10,workSeconds:90,rest:30},{id:55,sets:1,reps:5,workSeconds:120,rest:45}])
 assert(output.some(t=>t[0]==='Rest between rounds · 60 s'&&t[2]<taller.height))
 assert(output.some(t=>String(t[0]).includes('3 rounds   ·   14 min')))
+// A saved workout uses its own settings and name, not the current ones.
+output.length=0
+const before=JSON.stringify(state)
+const named=workoutImage([{id:6,sets:3,reps:10},{id:25,sets:2,reps:12}],{...circuitDefaults,circuit:false},'Força 1')
+assert(output.some(t=>t[0]==='Força 1')&&output.some(t=>t[0]===strengthDuration([{id:6,sets:3,reps:10},{id:25,sets:2,reps:12}])+' estimated'))
+assert(output.some(t=>t[0]==='3 × 10')&&output.some(t=>String(t[0]).includes('5 sets')))
+assert(named.height>workoutImage([{id:6,sets:3,reps:10},{id:25,sets:2,reps:12}],{...circuitDefaults,circuit:false}).height)
+output.length=0
+state.circuit=false
+workoutImage([{id:6,sets:3,reps:10},{id:25,sets:3,reps:10}],{...circuitDefaults,circuit:true,rounds:4,workSeconds:45,rest:20},'Loop')
+assert(output.some(t=>t[0]==='45 s · 20 s')&&output.some(t=>String(t[0]).endsWith('4 rounds')))
+state.circuit=true
+assert.equal(JSON.stringify(state),before)
 console.log('Standard and circuit workout export checks passed')
 `)

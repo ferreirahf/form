@@ -841,13 +841,29 @@ function showSavedWorkout(index){
  const items=plan.circuit?plan.items.map(t=>({id:t.id,seconds:t.workSeconds??plan.workSeconds})):plan.items
  const count=plural(items.length,'exercise')
  const summary=plan.circuit?'Circuit · '+plural(plan.rounds,'round')+' · '+count:count+' · '+plural(items.reduce((sum,t)=>sum+t.sets,0),'set')
- modal(saved.name,'<p class="savedTime">'+icon('clock')+'<strong>'+(plan.circuit?circuitDuration(plan.items,plan):strengthDuration(items))+'</strong> estimated</p><p>'+summary+'</p>'+workoutDetails({circuit:plan.circuit,items}))
+ modal(saved.name,'<p class="savedTime">'+icon('clock')+'<strong>'+(plan.circuit?circuitDuration(plan.items,plan):strengthDuration(items))+'</strong> estimated</p><p>'+summary+'</p>'+workoutDetails({circuit:plan.circuit,items})+'<button type="button" class="lime" id="shareSaved">'+icon('share')+'Share</button>')
  dialog.scrollTop=0
  // Closing returns one step: from a movement to this preview, then to My workouts.
  let back=()=>{$('#saved').click();all('.preview')[index]?.focus()}
  dialog.addEventListener('close',()=>back(),{once:true})
  $('#content .historyItems').onclick=e=>{
   if(openMotion(e))back=()=>showSavedWorkout(index)
+ }
+ const share=$('#shareSaved')
+ share.onclick=async()=>{
+  share.disabled=true
+  let file
+  try{file=await workoutFile(plan.items,plan,saved.name)}catch{}
+  share.disabled=false
+  if(!dialog.open||!share.isConnected)return
+  if(!file)return notice('Could not create the image. Please try again.')
+  if(canShareFile(file)){
+   try{return await navigator.share({files:[file]})}
+   catch(error){if(['AbortError','InvalidStateError'].includes(error.name)||!share.isConnected)return}
+  }
+  // Without a share sheet, show the image with a download instead.
+  back=()=>showSavedWorkout(index)
+  showShareImage(file)
  }
 }
 $('#saved').setAttribute('aria-label','My workouts')
@@ -967,7 +983,7 @@ if(typeof window.addEventListener==='function'){
 }
 $('#info').onclick=()=>modal('Planning guide',`<p>Expand a primary muscle to see exercises A–Z. An exercise can appear under multiple muscles and counts once in your workout. Tap a name with a chevron to choose a variation. Tap a star to add or remove a favourite. A group star controls the variations currently shown. A half-filled star means some are selected. Expand the exercise to change individual variations. My Equipment shows exercises that need only the equipment you selected. Barbell includes plates, and bodyweight is assumed when an exercise uses other gear. All Exercises includes other equipment. Search and filters apply within each view.</p><p>Most expanded catalogue instructions and data come from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Free Exercise DB</a> (The Unlicense). Equipment requirements and movement labels are estimated. The map shows the 13 tracked muscle groups. Suggestions come from a standard set of exercises and can include equipment you haven’t selected.</p><p> Holds and carries start at 30 seconds per set or per side. Plank means a high plank. Treadmill and rowing machine entries start at 10 minutes for one set. Adjust individual entries under Your workout.</p><p>Circuit time equals the number of rounds multiplied by the work and rest seconds in one round. Each interval includes both sides. Rest between rounds is added after every round except the last. The exercise rest doesn’t apply after the last exercise of a round. A colon separates minutes and seconds. Switching modes keeps both sets of values.</p><p>In standard mode, time rounds up to a minute. Allow 3 seconds per rep, 1 minute between sets and 2 minutes between exercises. Per-side reps count twice. For Around the World, one rep is one full circle at waist height. Complete the selected reps in each direction. Warm-up and setup are excluded.</p><p>Primary muscles take priority on the map. Coverage counts both primary and assisting muscles. Suggestions prioritise primary muscles and favour your preferred exercises within each group. Exercises marked Requires need less common equipment and are excluded from suggestions. These are full-body reference points, not goals for every session.</p><p>The suggested order starts with jumps and explosive lifts, then exercises that use several joints, single-joint exercises, core, cardio and stretches. It avoids working the same muscles back to back where possible. Circuits mix strength and core exercises to alternate muscles more. If one exercise matters most to you, do it early.</p><p>Both overhead presses train shoulders and triceps. Dumbbells require independent control. A barbell usually allows more total load.</p>`)
 // Look for a new worker without refreshing a live workout or discarding edits.
-const runningVersion=57
+const runningVersion=58
 let readyVersion=0,updatePending=false,lastUpdateCheck=0
 async function detectInstalledUpdate(){
  try{
@@ -1192,7 +1208,8 @@ workout.onclick=e=>{
 }
 
 // Draw from the same geometry and muscle selection as the analysis panel.
-function workoutImage(items){
+// A saved workout passes its own settings and name. Otherwise this is the current one.
+function workoutImage(items,plan=state,name=''){
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
  const exercises=items.map(t=>db[t.id])
  const primary=new Set(exercises.flatMap(d=>d.p)),secondary=new Set(exercises.flatMap(d=>d.s))
@@ -1213,11 +1230,13 @@ function workoutImage(items){
   const lines=wrapLabel(d.name,338,34,600)
   const gear=d.sourceId&&!isCurated(d)?d.tags:[d.eq,d.support&&!d.eq.includes(d.support)?d.support:null].filter(Boolean)
   const equipment=[...new Set(gear)].flatMap(label=>wrapLabel(label,276,31,500))
-  const dose=state.circuit?(items[i].workSeconds??state.workSeconds)+' s · '+(i===items.length-1?'—':(items[i].rest??state.rest)+' s'):sets+' × '+reps+(d.timed?' min':d.seconds?' sec':'')+(d.k===2?' / side':'')
+  const dose=plan.circuit?(items[i].workSeconds??plan.workSeconds)+' s · '+(i===items.length-1?'—':(items[i].rest??plan.rest)+' s'):sets+' × '+reps+(d.timed?' min':d.seconds?' sec':'')+(d.k===2?' / side':'')
   return {lines,dose,equipment,height:Math.max(98,lines.length*43+42,equipment.length*39+42)}
  })
- const roundNote=state.circuit&&state.roundRest&&state.rounds>1?'Rest between rounds · '+state.roundRest+' s':''
- const height=990+(roundNote?60:0)+rows.reduce((sum,r)=>sum+r.height,0)
+ const roundNote=plan.circuit&&plan.roundRest&&plan.rounds>1?'Rest between rounds · '+plan.roundRest+' s':''
+ const title=name?wrapLabel(name,960,54,800):[]
+ const titleHeight=name?title.length*64+100:0
+ const height=990+titleHeight+(roundNote?60:0)+rows.reduce((sum,r)=>sum+r.height,0)
  const scale=Math.min(1,8192/height)
  canvas.width=Math.ceil(1080*scale)
  canvas.height=Math.ceil(height*scale)
@@ -1230,7 +1249,12 @@ function workoutImage(items){
  rect(0,0,1080,148,ink)
  text('Form',58,99,74,800,'#c0fa61')
  const totalSets=items.reduce((sum,t)=>sum+t.sets,0)
- text(items.length+(items.length===1?' exercise':' exercises')+'   ·   '+(state.circuit?state.rounds+(state.rounds===1?' round':' rounds')+'   ·   '+circuitDuration(items):totalSets+(totalSets===1?' set':' sets')),1020,91,36,600,'white','right',735)
+ text(items.length+(items.length===1?' exercise':' exercises')+'   ·   '+(plan.circuit?plan.rounds+(plan.rounds===1?' round':' rounds')+(name?'':'   ·   '+circuitDuration(items,plan)):totalSets+(totalSets===1?' set':' sets')),1020,91,36,600,'white','right',735)
+ if(name){
+  title.forEach((line,i)=>text(line,60,236+i*64,54,800,ink,'left',960))
+  text((plan.circuit?circuitDuration(items,plan):strengthDuration(items))+' estimated',60,230+title.length*64,34,500,muted,'left',960)
+  ctx.translate(0,titleHeight)
+ }
  for(const rear of [false,true]){
   const x=rear?765:315
   for(const sign of [-1,1]){
@@ -1251,7 +1275,7 @@ function workoutImage(items){
  }
  rect(0,870,1080,78,'#eff5ea')
  text('EXERCISE',60,921,28,700,'#326619')
- text(state.circuit?'TIME · REST':'SETS × REPS / TIME',594,921,25,700,'#326619','center',246)
+ text(plan.circuit?'TIME · REST':'SETS × REPS / TIME',594,921,25,700,'#326619','center',246)
  text('EQUIPMENT',1020,921,28,700,'#326619','right')
  let y=948
  rows.forEach(({lines,dose,equipment,height},i)=>{
@@ -1267,32 +1291,41 @@ function workoutImage(items){
  return canvas
 }
 
+async function workoutFile(items,plan,name){
+ const canvas=workoutImage(items,plan,name)
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+ canvas.width=canvas.height=0
+ if(!blob)throw Error('PNG unavailable')
+ // Keep accents, but drop characters that phones and computers refuse in file names.
+ const label=name?.replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim()
+ return new File([blob],label?'Form - '+label+'.png':'Form-workout.png',{type:'image/png'})
+}
+function canShareFile(file){
+ try{return !!navigator.share&&navigator.canShare({files:[file]})}catch{return false}
+}
+function showShareImage(file){
+ const url=URL.createObjectURL(file),shareable=canShareFile(file)
+ modal('Share workout','<img id="sharePreview" alt="Workout muscle map and exercise list">'+
+  (shareable?'<button class="lime" type="button" id="sendWorkout">Share image</button>':'')+
+  '<a id="downloadWorkout">Download PNG</a><p role="status" id="shareError"></p>')
+ dialog.scrollTop=0
+ dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
+ $('#sharePreview').src=url
+ $('#downloadWorkout').href=url
+ $('#downloadWorkout').download=file.name
+ if(shareable)$('#sendWorkout').onclick=async()=>{
+  try{await navigator.share({files:[file]})}
+  catch(error){if(error.name!=='AbortError'&&$('#shareError'))$('#shareError').textContent='Could not share. Try Download PNG.'}
+ }
+}
 $('#shareWorkout').onclick=async()=>{
  if(!state.items.length)return
  modal('Share workout','<p id="preparing">Preparing image…</p>')
  dialog.scrollTop=0
  const pending=$('#preparing')
  try{
-  const canvas=workoutImage(state.items)
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
-  canvas.width=canvas.height=0
-  if(!dialog.open||!pending.isConnected)return
-  if(!blob)throw Error('PNG unavailable')
-  const url=URL.createObjectURL(blob)
-  dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
-  const file=new File([blob],'Form-workout.png',{type:'image/png'})
-  const data={files:[file]}
-  let shareable=false
-  try{shareable=!!navigator.share&&navigator.canShare(data)}catch{}
-  $('#content').innerHTML='<img id="sharePreview" alt="Workout muscle map and exercise list">'+
-   (shareable?'<button class="lime" type="button" id="sendWorkout">Share image</button>':'')+
-   '<a id="downloadWorkout" download="Form-workout.png">Download PNG</a><p role="status" id="shareError"></p>'
-  $('#sharePreview').src=url
-  $('#downloadWorkout').href=url
-  if(shareable)$('#sendWorkout').onclick=async()=>{
-   try{await navigator.share(data)}
-   catch(error){if(error.name!=='AbortError'&&$('#shareError'))$('#shareError').textContent='Could not share. Try Download PNG.'}
-  }
+  const file=await workoutFile(state.items)
+  if(dialog.open&&pending.isConnected)showShareImage(file)
  }catch{
   if(pending.isConnected)pending.textContent='Could not create the image. Please try again.'
  }

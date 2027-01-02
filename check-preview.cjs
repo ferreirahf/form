@@ -15,6 +15,7 @@ showSavedWorkout(0)
 assert.equal($('#title').textContent,'Core <1>')
 assert(html().includes('2 exercises · 5 sets')&&html().includes('3 × 10')&&html().includes(db[6].name)&&html().includes(db[25].name))
 assert.equal(html().split('<svg viewBox="-76').length,3)
+assert(html().indexOf('id="shareSaved"')>html().indexOf('</ul>'))
 const shown=[0,1,2].map(i=>{showSavedWorkout(i);return html().match(/<strong>(.*?)<\\/strong> estimated/)[1]})
 // 3 rounds of 30 + 10 + 45 seconds, and 2 rests of 60 between them.
 assert.equal(shown[1],'6:15 min')
